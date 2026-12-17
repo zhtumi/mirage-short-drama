@@ -93,13 +93,13 @@ export function WorksArchive({ works, lang, onSelectWork }: WorksArchiveProps) {
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/25" />
 
                   {/* Top markers */}
-                  <div className="absolute inset-x-3 top-3 flex items-center justify-between gap-2">
-                    <span className="rounded-full bg-black/65 px-2.5 py-1 font-mono-archive text-[10px] text-[#f2ece1] backdrop-blur-md">
+                  <div className="absolute inset-x-3 top-3 flex items-center justify-between gap-1.5">
+                    <span className="shrink-0 whitespace-nowrap rounded-full bg-black/65 px-2.5 py-1 font-mono-archive text-[10px] text-[#f2ece1] backdrop-blur-md">
                       {work.aspectRatio}
                     </span>
 
                     <span
-                      className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-medium backdrop-blur-md"
+                      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[10px] font-medium backdrop-blur-md"
                       style={
                         work.unlocked
                           ? {

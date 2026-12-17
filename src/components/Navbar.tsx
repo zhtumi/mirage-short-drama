@@ -58,7 +58,7 @@ export function Navbar({
         </a>
 
         {/* Primary nav */}
-        <nav className="hidden items-center gap-6 text-sm text-[var(--text-secondary)] lg:flex">
+        <nav className="hidden items-center gap-5 text-xs font-medium whitespace-nowrap text-[var(--text-secondary)] lg:flex xl:gap-6 xl:text-sm">
           <a href="#manifesto" className="transition-colors hover:text-[var(--text)]">
             {isEn ? 'Philosophy' : '赞助理念'}
           </a>
@@ -77,7 +77,7 @@ export function Navbar({
         </nav>
 
         {/* Actions */}
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
           <button
             type="button"
             onClick={onToggleLang}
