@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
-import { api } from './lib/api';
+import { api, getStoredAdminPin } from './lib/api';
 import type { ArchiveWork, BootstrapPayload, Lang, TierId } from './types/site';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
@@ -38,6 +38,7 @@ export default function App() {
   const [patronageCycle, setPatronageCycle] = useState<'monthly' | 'yearly'>('monthly');
   const [memberOpen, setMemberOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [adminUnlocked, setAdminUnlocked] = useState<boolean>(() => Boolean(getStoredAdminPin()));
   const [legalTab, setLegalTab] = useState<LegalDocTab | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -98,6 +99,9 @@ export default function App() {
   const activeWork: ArchiveWork | null = selectedWorkId
     ? data.works.find((w) => w.id === selectedWorkId) || null
     : null;
+  const adminPinRequired = Boolean(data.security?.adminPinRequired);
+  const productionLocked = Boolean(data.security?.productionLocked);
+  const allowDemoControls = !productionLocked || adminUnlocked;
 
   const openJoinTier = (
     tierId: Exclude<TierId, 'free'> = 'companion',
@@ -128,6 +132,7 @@ export default function App() {
         user={data.user}
         theme={theme}
         lang={lang}
+        studioLocked={adminPinRequired && !adminUnlocked}
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
         onToggleLang={() => setLang((prev) => (prev === 'zh' ? 'en' : 'zh'))}
         onOpenMember={() => setMemberOpen(true)}
@@ -229,6 +234,7 @@ export default function App() {
         paymentConfig={data.paymentConfig}
         user={data.user}
         brandName={data.site.brandName}
+        allowDemoControls={allowDemoControls}
         onClose={() => setPatronageOpen(false)}
         onCheckout={async (payload) => {
           const res = await api.checkout(payload);
@@ -252,6 +258,7 @@ export default function App() {
         site={data.site}
         user={data.user}
         maxDevices={data.stats.maxDevicesPerUser}
+        allowDemoControls={allowDemoControls}
         onClose={() => setMemberOpen(false)}
         onLogin={async (email, password) => {
           const res = await api.login(email, password);
@@ -305,6 +312,9 @@ export default function App() {
         open={adminOpen}
         site={data.site}
         paymentConfig={data.paymentConfig}
+        adminPinRequired={adminPinRequired}
+        adminUnlocked={adminUnlocked}
+        onAdminUnlockChange={setAdminUnlocked}
         onClose={() => setAdminOpen(false)}
         onUpdateSite={async (payload) => {
           const res = await api.adminUpdateSite(payload);

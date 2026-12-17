@@ -526,6 +526,7 @@ async function buildBootstrapPayload(
   user: UserRow | null,
   currentToken: string | null,
   maxDevices: number,
+  adminPinRequired: boolean,
 ) {
   const [site, paymentConfig, tiers, poll] = await Promise.all([
     getSetting<any>(db, 'site'),
@@ -703,6 +704,10 @@ async function buildBootstrapPayload(
     },
     patrons: patronsRows.results,
     coffees: coffeesRows.results,
+    security: {
+      adminPinRequired,
+      productionLocked: adminPinRequired,
+    },
   };
 }
 
@@ -714,11 +719,28 @@ async function readJsonBody(request: Request): Promise<Record<string, any>> {
   }
 }
 
-function checkAdminPin(request: Request, env: WorkerEnv): Response | null {
-  if (!env.ADMIN_PIN) return null;
-  const supplied = request.headers.get('x-admin-pin') || '';
-  if (supplied !== env.ADMIN_PIN) {
-    return json({ error: '创作者工作台需要管理员 PIN 校验' }, 403);
+async function isValidAdminPin(request: Request, env: WorkerEnv): Promise<boolean> {
+  const expected = String(env.ADMIN_PIN || '');
+  if (!expected) return true;
+  const supplied = String(request.headers.get('x-admin-pin') || '');
+  if (!supplied) return false;
+  const enc = new TextEncoder();
+  const [aBuf, bBuf] = await Promise.all([
+    crypto.subtle.digest('SHA-256', enc.encode(supplied)),
+    crypto.subtle.digest('SHA-256', enc.encode(expected)),
+  ]);
+  const a = new Uint8Array(aBuf);
+  const b = new Uint8Array(bBuf);
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a[i] ^ b[i];
+  }
+  return diff === 0;
+}
+
+async function checkAdminPin(request: Request, env: WorkerEnv): Promise<Response | null> {
+  if (!(await isValidAdminPin(request, env))) {
+    return json({ error: '创作者工作台已启用口令锁，请输入正确的管理口令' }, 403);
   }
   return null;
 }
@@ -735,6 +757,7 @@ export default {
 
     const db = env.DB;
     const maxDevices = Number(env.MAX_DEVICES_PER_USER || 2);
+    const adminPinRequired = Boolean(env.ADMIN_PIN);
 
     try {
       await ensureSeeded(db);
@@ -745,6 +768,7 @@ export default {
           ok: true,
           runtime: 'cloudflare-workers',
           database: 'cloudflare-d1-apac',
+          adminPinRequired,
           usersCount: Number(cnt?.cnt || 0),
           timestamp: new Date().toISOString(),
         });
@@ -753,7 +777,7 @@ export default {
       if (pathname === '/api/bootstrap' && method === 'GET') {
         const token = getToken(request);
         const user = await getCurrentUser(db, request);
-        return json(await buildBootstrapPayload(db, user, token, maxDevices));
+        return json(await buildBootstrapPayload(db, user, token, maxDevices, adminPinRequired));
       }
 
       if (pathname === '/api/auth/register' && method === 'POST') {
@@ -792,7 +816,7 @@ export default {
         return json({
           token: session.token,
           deviceWarning: null,
-          bootstrap: await buildBootstrapPayload(db, user, session.token, maxDevices),
+          bootstrap: await buildBootstrapPayload(db, user, session.token, maxDevices, adminPinRequired),
         });
       }
 
@@ -804,7 +828,14 @@ export default {
         }
         const user = await db.prepare('SELECT * FROM users WHERE email = ?').bind(cleanEmail).first<UserRow>();
         if (!user || !(await verifyPassword(String(body.password || ''), user.password_hash))) {
-          return json({ error: '邮箱或密码不正确（演示账号：linche@example.com / mirage2026）' }, 401);
+          return json(
+            {
+              error: adminPinRequired
+                ? '邮箱或密码不正确，请核对后重试'
+                : '邮箱或密码不正确（演示账号：linche@example.com / mirage2026）',
+            },
+            401,
+          );
         }
         const session = await createSessionWithDeviceLimit(
           db,
@@ -818,11 +849,14 @@ export default {
             session.evicted > 0
               ? `单账号最多同时在线 ${maxDevices} 台设备，已自动下线最早的一台设备`
               : null,
-          bootstrap: await buildBootstrapPayload(db, user, session.token, maxDevices),
+          bootstrap: await buildBootstrapPayload(db, user, session.token, maxDevices, adminPinRequired),
         });
       }
 
       if (pathname === '/api/auth/demo-persona' && method === 'POST') {
+        if (adminPinRequired && !(await isValidAdminPin(request, env))) {
+          return json({ error: '正式站点已关闭免付费体验切换，请凭 12 位通行码激活会员' }, 403);
+        }
         const body = await readJsonBody(request);
         const tier = String(body.tier || '');
         if (!['free', 'lightkeeper', 'companion', 'coproducer'].includes(tier)) {
@@ -833,7 +867,7 @@ export default {
           if (currentToken) {
             await db.prepare('DELETE FROM sessions WHERE token = ?').bind(currentToken).run();
           }
-          return json({ token: null, bootstrap: await buildBootstrapPayload(db, null, null, maxDevices) });
+          return json({ token: null, bootstrap: await buildBootstrapPayload(db, null, null, maxDevices, adminPinRequired) });
         }
 
         let user = await getCurrentUser(db, request);
@@ -871,13 +905,13 @@ export default {
           );
           token = s.token;
         }
-        return json({ token, bootstrap: await buildBootstrapPayload(db, user, token, maxDevices) });
+        return json({ token, bootstrap: await buildBootstrapPayload(db, user, token, maxDevices, adminPinRequired) });
       }
 
       if (pathname === '/api/auth/logout' && method === 'POST') {
         const token = getToken(request);
         if (token) await db.prepare('DELETE FROM sessions WHERE token = ?').bind(token).run();
-        return json({ ok: true, bootstrap: await buildBootstrapPayload(db, null, null, maxDevices) });
+        return json({ ok: true, bootstrap: await buildBootstrapPayload(db, null, null, maxDevices, adminPinRequired) });
       }
 
       if (pathname === '/api/auth/sessions/revoke' && method === 'POST') {
@@ -893,7 +927,7 @@ export default {
         if (match && match.token !== token) {
           await db.prepare('DELETE FROM sessions WHERE token = ?').bind(match.token).run();
         }
-        return json({ ok: true, bootstrap: await buildBootstrapPayload(db, user, token, maxDevices) });
+        return json({ ok: true, bootstrap: await buildBootstrapPayload(db, user, token, maxDevices, adminPinRequired) });
       }
 
       if (pathname === '/api/membership/checkout' && method === 'POST') {
@@ -918,6 +952,10 @@ export default {
             billingCycle,
             note: channel.note,
           });
+        }
+
+        if (adminPinRequired && !(await isValidAdminPin(request, env))) {
+          return json({ error: '正式站点已关闭演示直通，请前往小店领取 12 位通行码后再激活' }, 403);
         }
 
         const token = getToken(request);
@@ -958,7 +996,7 @@ export default {
             provider: channel.id,
             paymentMethod: body.paymentMethod || '微信支付',
           },
-          bootstrap: await buildBootstrapPayload(db, result.user, activeToken, maxDevices),
+          bootstrap: await buildBootstrapPayload(db, result.user, activeToken, maxDevices, adminPinRequired),
         });
       }
 
@@ -971,7 +1009,16 @@ export default {
           .prepare('SELECT * FROM redeem_codes WHERE code = ?')
           .bind(cleanCode)
           .first<{ code: string; tier_id: string; duration_days: number; status: string }>();
-        if (!codeRow) return json({ error: '通行码不存在，请核对拼写（可试 APP-COMP-2026）' }, 400);
+        if (!codeRow) {
+          return json(
+            {
+              error: adminPinRequired
+                ? '通行码不存在，请核对 12 位拼写是否正确'
+                : '通行码不存在，请核对拼写（可试 APP-COMP-2026）',
+            },
+            400,
+          );
+        }
         if (codeRow.status !== 'active') return json({ error: '该通行码已被核销或已作废' }, 400);
 
         const token = getToken(request);
@@ -1035,7 +1082,7 @@ export default {
             durationDays: codeRow.duration_days,
             expiresAt: result.expiresAt,
           },
-          bootstrap: await buildBootstrapPayload(db, result.user, activeToken, maxDevices),
+          bootstrap: await buildBootstrapPayload(db, result.user, activeToken, maxDevices, adminPinRequired),
         });
       }
 
@@ -1054,7 +1101,7 @@ export default {
             .bind(`CAN-${Date.now().toString(36).toUpperCase()}`, `CAN-${Date.now()}`, user.id, user.email, now),
         ]);
         const updated = (await db.prepare('SELECT * FROM users WHERE id = ?').bind(user.id).first<UserRow>())!;
-        return json({ ok: true, bootstrap: await buildBootstrapPayload(db, updated, token, maxDevices) });
+        return json({ ok: true, bootstrap: await buildBootstrapPayload(db, updated, token, maxDevices, adminPinRequired) });
       }
 
       if (pathname === '/api/membership/profile' && method === 'PATCH') {
@@ -1076,7 +1123,7 @@ export default {
         }
         await db.batch(stmts);
         const updated = (await db.prepare('SELECT * FROM users WHERE id = ?').bind(user.id).first<UserRow>())!;
-        return json({ ok: true, bootstrap: await buildBootstrapPayload(db, updated, token, maxDevices) });
+        return json({ ok: true, bootstrap: await buildBootstrapPayload(db, updated, token, maxDevices, adminPinRequired) });
       }
 
       if (pathname === '/api/coffee' && method === 'POST') {
@@ -1113,7 +1160,7 @@ export default {
         await db.batch(stmts);
         return json({
           receipt: { orderId, amountCny: numAmount },
-          bootstrap: await buildBootstrapPayload(db, user, token, maxDevices),
+          bootstrap: await buildBootstrapPayload(db, user, token, maxDevices, adminPinRequired),
         });
       }
 
@@ -1125,7 +1172,7 @@ export default {
         await db.prepare('UPDATE posts SET likes = likes + 1 WHERE id = ?').bind(post.id).run();
         const token = getToken(request);
         const user = await getCurrentUser(db, request);
-        return json({ likes: Number(post.likes) + 1, bootstrap: await buildBootstrapPayload(db, user, token, maxDevices) });
+        return json({ likes: Number(post.likes) + 1, bootstrap: await buildBootstrapPayload(db, user, token, maxDevices, adminPinRequired) });
       }
 
       const commentMatch = pathname.match(/^\/api\/posts\/([^/]+)\/comments$/);
@@ -1156,7 +1203,7 @@ export default {
             now,
           )
           .run();
-        return json({ ok: true, bootstrap: await buildBootstrapPayload(db, user, token, maxDevices) });
+        return json({ ok: true, bootstrap: await buildBootstrapPayload(db, user, token, maxDevices, adminPinRequired) });
       }
 
       if (pathname === '/api/poll/vote' && method === 'POST') {
@@ -1179,13 +1226,17 @@ export default {
           )
           .bind(poll.id, user.id, body.optionId, new Date().toISOString())
           .run();
-        return json({ ok: true, bootstrap: await buildBootstrapPayload(db, user, token, maxDevices) });
+        return json({ ok: true, bootstrap: await buildBootstrapPayload(db, user, token, maxDevices, adminPinRequired) });
       }
 
       // Admin CMS Routes
       if (pathname.startsWith('/api/admin/')) {
-        const denied = checkAdminPin(request, env);
+        const denied = await checkAdminPin(request, env);
         if (denied) return denied;
+
+        if (pathname === '/api/admin/verify' && method === 'POST') {
+          return json({ ok: true, unlocked: true, adminPinRequired });
+        }
 
         if (pathname === '/api/admin/overview' && method === 'GET') {
           const [codesRes, ordersRes] = await Promise.all([
@@ -1217,7 +1268,7 @@ export default {
           await setSetting(db, 'site', site);
           const token = getToken(request);
           const user = await getCurrentUser(db, request);
-          return json({ ok: true, bootstrap: await buildBootstrapPayload(db, user, token, maxDevices) });
+          return json({ ok: true, bootstrap: await buildBootstrapPayload(db, user, token, maxDevices, adminPinRequired) });
         }
 
         if (pathname === '/api/admin/payment-config' && method === 'PATCH') {
@@ -1240,7 +1291,7 @@ export default {
           await setSetting(db, 'paymentConfig', paymentConfig);
           const token = getToken(request);
           const user = await getCurrentUser(db, request);
-          return json({ ok: true, bootstrap: await buildBootstrapPayload(db, user, token, maxDevices) });
+          return json({ ok: true, bootstrap: await buildBootstrapPayload(db, user, token, maxDevices, adminPinRequired) });
         }
 
         if (pathname === '/api/admin/codes/generate' && method === 'POST') {
@@ -1309,7 +1360,7 @@ export default {
             .run();
           const token = getToken(request);
           const user = await getCurrentUser(db, request);
-          return json({ ok: true, bootstrap: await buildBootstrapPayload(db, user, token, maxDevices) });
+          return json({ ok: true, bootstrap: await buildBootstrapPayload(db, user, token, maxDevices, adminPinRequired) });
         }
 
         if (pathname === '/api/admin/works' && method === 'POST') {
@@ -1350,7 +1401,7 @@ export default {
             .run();
           const token = getToken(request);
           const user = await getCurrentUser(db, request);
-          return json({ ok: true, bootstrap: await buildBootstrapPayload(db, user, token, maxDevices) });
+          return json({ ok: true, bootstrap: await buildBootstrapPayload(db, user, token, maxDevices, adminPinRequired) });
         }
       }
 

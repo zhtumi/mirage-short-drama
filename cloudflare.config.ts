@@ -23,6 +23,7 @@ export default defineConfig({
         name: 'mirage-drama-db',
       }),
       MAX_DEVICES_PER_USER: bindings.text('2'),
+      ADMIN_PIN: bindings.secret(),
     },
   },
 });

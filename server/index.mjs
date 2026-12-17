@@ -67,11 +67,18 @@ function getCurrentUser(db, req) {
   return user;
 }
 
-function requireAdmin(req, res) {
+function isValidAdminPinReq(req) {
   if (!ADMIN_PIN) return true;
-  const supplied = req.headers['x-admin-pin'] || req.body?.adminPin || '';
-  if (String(supplied) !== ADMIN_PIN) {
-    res.status(403).json({ error: '创作者后台需要管理员 PIN 校验' });
+  const supplied = String(req.headers['x-admin-pin'] || req.body?.adminPin || '');
+  if (!supplied) return false;
+  const a = crypto.createHash('sha256').update(supplied).digest();
+  const b = crypto.createHash('sha256').update(ADMIN_PIN).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+function requireAdmin(req, res) {
+  if (!isValidAdminPinReq(req)) {
+    res.status(403).json({ error: '创作者工作台已启用口令锁，请输入正确的管理口令' });
     return false;
   }
   return true;
@@ -276,6 +283,10 @@ function buildBootstrapPayload(db, user, currentToken = null) {
     },
     patrons,
     coffees,
+    security: {
+      adminPinRequired: Boolean(ADMIN_PIN),
+      productionLocked: Boolean(ADMIN_PIN),
+    },
   };
 }
 
@@ -361,8 +372,11 @@ app.post('/api/auth/login', (req, res) => {
   });
 });
 
-// Instant demo persona switch (convenient for previewing tier access locally)
+// Instant demo persona switch (only available without ADMIN_PIN, or when unlocked with valid X-Admin-Pin)
 app.post('/api/auth/demo-persona', (req, res) => {
+  if (ADMIN_PIN && !isValidAdminPinReq(req)) {
+    return res.status(403).json({ error: '正式站点已关闭免付费体验切换，请凭 12 位通行码激活会员' });
+  }
   const { tier } = req.body || {};
   if (!['free', 'lightkeeper', 'companion', 'coproducer'].includes(tier)) {
     return res.status(400).json({ error: '无效的体验身份' });
@@ -485,6 +499,10 @@ app.post('/api/membership/checkout', (req, res) => {
         billingCycle,
         note: channel.note,
       });
+    }
+
+    if (ADMIN_PIN && !isValidAdminPinReq(req)) {
+      return res.status(403).json({ error: '正式站点已关闭演示直通，请前往小店领取 12 位通行码后再激活' });
     }
 
     // Local demo simulation: immediately trigger the exact same atomic SQLite grant flow as a live webhook
@@ -843,6 +861,11 @@ app.post('/api/poll/vote', (req, res) => {
 // =========================================================================
 // Creator Studio CMS & Operations Routes
 // =========================================================================
+
+app.post('/api/admin/verify', (req, res) => {
+  if (!requireAdmin(req, res)) return;
+  res.json({ ok: true, unlocked: true, adminPinRequired: Boolean(ADMIN_PIN) });
+});
 
 app.get('/api/admin/overview', (req, res) => {
   if (!requireAdmin(req, res)) return;

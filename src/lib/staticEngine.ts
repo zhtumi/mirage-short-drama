@@ -1120,6 +1120,8 @@ export const staticEngine = {
     return { ok: true, bootstrap: buildPayload(state) };
   },
 
+  adminVerifyPin: async () => ({ ok: true, unlocked: true, adminPinRequired: false }),
+
   adminOverview: async () => {
     const state = loadState();
     return { codes: state.codes, orders: state.orders };

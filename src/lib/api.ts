@@ -2,6 +2,7 @@ import type { AdminOrder, AdminRedeemCode, BootstrapPayload, TierId } from '../t
 import { staticEngine } from './staticEngine';
 
 const TOKEN_KEY = 'mirage_patron_token';
+const ADMIN_PIN_KEY = 'mirage_studio_admin_pin';
 
 // On static-only hosts like GitHub Pages / file://, run cleanly on the standalone client engine
 // with zero failing /api/* network requests. On localhost or custom Node+SQLite VPS, use real /api/*.
@@ -26,13 +27,42 @@ export function setStoredToken(token: string | null) {
   }
 }
 
+export function getStoredAdminPin(): string | null {
+  try {
+    return sessionStorage.getItem(ADMIN_PIN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredAdminPin(pin: string | null) {
+  try {
+    if (pin) sessionStorage.setItem(ADMIN_PIN_KEY, pin);
+    else sessionStorage.removeItem(ADMIN_PIN_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
+  const adminPin = getStoredAdminPin();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string> | undefined),
   };
   if (token) headers.Authorization = `Bearer ${token}`;
+  if (adminPin && !headers['X-Admin-Pin']) {
+    headers['X-Admin-Pin'] = adminPin;
+  }
 
   const res = await fetch(url, { ...options, headers });
   const contentType = res.headers.get('content-type') || '';
@@ -41,7 +71,7 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || `请求失败 (${res.status})`);
+    throw new ApiError(data.error || `请求失败 (${res.status})`, res.status);
   }
   return data as T;
 }
@@ -216,6 +246,21 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ optionId }),
     });
+  },
+
+  adminVerifyPin: async (pin: string) => {
+    if (useStaticMode) return { ok: true, unlocked: true, adminPinRequired: false };
+    const cleanPin = pin.trim();
+    const res = await request<{ ok: boolean; unlocked: boolean; adminPinRequired: boolean }>(
+      '/api/admin/verify',
+      {
+        method: 'POST',
+        headers: { 'X-Admin-Pin': cleanPin },
+        body: JSON.stringify({}),
+      },
+    );
+    setStoredAdminPin(cleanPin);
+    return res;
   },
 
   adminOverview: async () => {

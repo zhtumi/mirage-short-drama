@@ -3,12 +3,17 @@ import {
   Ban,
   Copy,
   CreditCard,
+  Eye,
+  EyeOff,
   FilePlus2,
   Film,
   KeyRound,
+  Lock,
   Plus,
   Save,
+  ShieldCheck,
   SlidersHorizontal,
+  Unlock,
   X,
 } from 'lucide-react';
 import type {
@@ -18,13 +23,16 @@ import type {
   SiteConfig,
   TierId,
 } from '../types/site';
-import { api } from '../lib/api';
+import { ApiError, api, setStoredAdminPin } from '../lib/api';
 import { TIER_META } from '../lib/tiers';
 
 interface CreatorStudioModalProps {
   open: boolean;
   site: SiteConfig;
   paymentConfig: PaymentConfig;
+  adminPinRequired: boolean;
+  adminUnlocked: boolean;
+  onAdminUnlockChange: (unlocked: boolean) => void;
   onClose: () => void;
   onUpdateSite: (payload: Record<string, unknown>) => Promise<void>;
   onUpdatePaymentConfig: (payload: {
@@ -64,6 +72,9 @@ export function CreatorStudioModal({
   open,
   site,
   paymentConfig,
+  adminPinRequired,
+  adminUnlocked,
+  onAdminUnlockChange,
   onClose,
   onUpdateSite,
   onUpdatePaymentConfig,
@@ -73,6 +84,13 @@ export function CreatorStudioModal({
 }: CreatorStudioModalProps) {
   const [tab, setTab] = useState<'site' | 'payments' | 'codes' | 'post' | 'work'>('site');
   const [saving, setSaving] = useState(false);
+
+  // Admin PIN lock state
+  const [pinInput, setPinInput] = useState('');
+  const [showPin, setShowPin] = useState(false);
+  const [pinBusy, setPinBusy] = useState(false);
+  const [pinError, setPinError] = useState('');
+  const isLocked = adminPinRequired && !adminUnlocked;
 
   // Site fields
   const [brandName, setBrandName] = useState(site.brandName);
@@ -115,14 +133,56 @@ export function CreatorStudioModal({
   const [workSummary, setWorkSummary] = useState('');
   const [workNote, setWorkNote] = useState('');
 
+  const handleAdminError = (err: unknown, fallback: string) => {
+    if (err instanceof ApiError && err.status === 403) {
+      setStoredAdminPin(null);
+      onAdminUnlockChange(false);
+      setPinError(err.message || '管理口令已失效，请重新输入');
+      return;
+    }
+    onNotify(err instanceof Error ? err.message : fallback);
+  };
+
   const refreshAdminOverview = async () => {
     try {
       const ov = await api.adminOverview();
       setCodes(ov.codes);
       setOrders(ov.orders);
-    } catch {
-      // ignore if protected
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 403) {
+        setStoredAdminPin(null);
+        onAdminUnlockChange(false);
+        setPinError('请先输入管理口令解锁创作者工作台');
+      }
     }
+  };
+
+  const handleUnlockPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pinInput.trim()) return;
+    setPinError('');
+    setPinBusy(true);
+    try {
+      await api.adminVerifyPin(pinInput.trim());
+      setPinInput('');
+      onAdminUnlockChange(true);
+      onNotify('创作者工作台已解锁（关闭当前标签页后将自动重新上锁）');
+      await refreshAdminOverview();
+    } catch (err) {
+      setPinError(err instanceof Error ? err.message : '管理口令不正确，请重试');
+    } finally {
+      setPinBusy(false);
+    }
+  };
+
+  const handleLockNow = () => {
+    setStoredAdminPin(null);
+    onAdminUnlockChange(false);
+    setCodes([]);
+    setOrders([]);
+    setPinInput('');
+    setPinError('');
+    onNotify('已手动锁定创作者工作台');
   };
 
   useEffect(() => {
@@ -144,9 +204,13 @@ export function CreatorStudioModal({
           enabled: c.enabled,
         })),
       );
-      refreshAdminOverview();
+      setPinError('');
+      if (!adminPinRequired || adminUnlocked) {
+        refreshAdminOverview();
+      }
     }
-  }, [open, site, paymentConfig]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, site, paymentConfig, adminPinRequired, adminUnlocked]);
 
   if (!open) return null;
 
@@ -164,6 +228,8 @@ export function CreatorStudioModal({
         targetCny,
         email,
       });
+    } catch (err) {
+      handleAdminError(err, '保存站点资料失败');
     } finally {
       setSaving(false);
     }
@@ -180,6 +246,8 @@ export function CreatorStudioModal({
           enabled: c.enabled,
         })),
       });
+    } catch (err) {
+      handleAdminError(err, '保存小店链接配置失败');
     } finally {
       setSaving(false);
     }
@@ -197,15 +265,21 @@ export function CreatorStudioModal({
       });
       await refreshAdminOverview();
       onNotify(`已成功批量生成 ${res.created.length} 个 12 位通行码`);
+    } catch (err) {
+      handleAdminError(err, '生成通行码失败');
     } finally {
       setSaving(false);
     }
   };
 
   const handleRevokeCode = async (code: string) => {
-    await api.adminRevokeCode(code);
-    await refreshAdminOverview();
-    onNotify(`已作废通行码 ${code}`);
+    try {
+      await api.adminRevokeCode(code);
+      await refreshAdminOverview();
+      onNotify(`已作废通行码 ${code}`);
+    } catch (err) {
+      handleAdminError(err, '作废通行码失败');
+    }
   };
 
   const handleCopyCode = async (code: string) => {
@@ -248,6 +322,8 @@ export function CreatorStudioModal({
       });
       setPostTitle('');
       setPostBody('');
+    } catch (err) {
+      handleAdminError(err, '发布手记失败');
     } finally {
       setSaving(false);
     }
@@ -274,6 +350,8 @@ export function CreatorStudioModal({
       setWorkEnTitle('');
       setWorkSummary('');
       setWorkNote('');
+    } catch (err) {
+      handleAdminError(err, '上架短剧失败');
     } finally {
       setSaving(false);
     }
@@ -294,26 +372,120 @@ export function CreatorStudioModal({
           style={{ borderColor: 'var(--border)' }}
         >
           <div className="flex items-center gap-2.5">
-            <SlidersHorizontal className="h-4 w-4 text-[var(--accent)]" />
+            {isLocked ? (
+              <Lock className="h-4 w-4 text-[var(--accent)]" />
+            ) : (
+              <SlidersHorizontal className="h-4 w-4 text-[var(--accent)]" />
+            )}
             <div>
               <h3 className="font-serif-editorial text-base font-semibold text-[var(--text)]">
-                创作者生产工作台（SQLite WAL 实时持久化）
+                创作者生产工作台（云端 D1 / SQLite 实时持久化）
               </h3>
               <p className="text-[11px] text-[var(--text-muted)]">
-                配置全球收款通道链接、批量签发 12 位通行码、查看订单流水与发布档案
+                {isLocked
+                  ? '已启用服务端管理口令校验 · 仅限站长本人解锁操作'
+                  : '配置小店发卡链接、批量签发 12 位通行码、查看订单流水与发布档案'}
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border text-[var(--text-secondary)] hover:text-[var(--text)] cursor-pointer"
-            style={{ borderColor: 'var(--border)' }}
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            {adminPinRequired && adminUnlocked && (
+              <button
+                type="button"
+                onClick={handleLockNow}
+                className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium text-[var(--sage)] hover:bg-[var(--sage-soft)] cursor-pointer"
+                style={{ borderColor: 'color-mix(in srgb, var(--sage) 40%, transparent)' }}
+                title="立即清除本次会话解锁状态并上锁"
+              >
+                <Unlock className="h-3 w-3" />
+                <span>已解锁 · 锁定</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border text-[var(--text-secondary)] hover:text-[var(--text)] cursor-pointer"
+              style={{ borderColor: 'var(--border)' }}
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
+        {isLocked ? (
+          <div className="mx-auto max-w-md px-6 py-10">
+            <div
+              className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border"
+              style={{
+                backgroundColor: 'var(--accent-soft)',
+                borderColor: 'var(--accent-border)',
+                color: 'var(--accent)',
+              }}
+            >
+              <Lock className="h-5 w-5" />
+            </div>
+            <h4 className="mt-4 text-center font-serif-editorial text-xl font-semibold text-[var(--text)]">
+              输入站长管理口令以解锁工作台
+            </h4>
+            <p className="mt-2 text-center text-xs leading-relaxed text-[var(--text-secondary)]">
+              所有发卡、改配置、发布短剧及订单查看接口均在 Cloudflare 服务端强制校验{' '}
+              <code className="font-mono-archive text-[var(--accent)]">ADMIN_PIN</code>{' '}
+              密钥，访客无法绕过前端访问。
+            </p>
+
+            <form onSubmit={handleUnlockPin} className="mt-6 space-y-4">
+              <div>
+                <label className="mb-1.5 block text-xs text-[var(--text-secondary)]">
+                  管理员口令（ADMIN_PIN）
+                </label>
+                <div className="relative">
+                  <input
+                    type={showPin ? 'text' : 'password'}
+                    required
+                    autoFocus
+                    value={pinInput}
+                    onChange={(e) => setPinInput(e.target.value)}
+                    placeholder="请输入你的工作台管理口令"
+                    className="w-full rounded-xl border py-2.5 pr-10 pl-3.5 font-mono-archive text-sm text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                    style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-elevated)' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPin((v) => !v)}
+                    className="absolute top-1/2 right-3 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+                    aria-label={showPin ? '隐藏口令' : '显示口令'}
+                  >
+                    {showPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              {pinError && (
+                <div className="rounded-xl bg-red-500/15 px-3.5 py-2 text-xs text-red-400">
+                  {pinError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={pinBusy || !pinInput.trim()}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full py-2.5 text-sm font-medium cursor-pointer disabled:opacity-50"
+                style={{ backgroundColor: 'var(--accent)', color: '#14110e' }}
+              >
+                <Unlock className="h-4 w-4" />
+                <span>{pinBusy ? '校验中...' : '解锁创作者工作台'}</span>
+              </button>
+
+              <div className="flex items-start gap-2 rounded-xl border p-3 text-[11px] leading-relaxed text-[var(--text-muted)]" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-subtle)' }}>
+                <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--sage)]" />
+                <span>
+                  解锁凭证仅暂存于当前标签页的 sessionStorage，关闭标签页或点击顶部「锁定」后自动清除。
+                </span>
+              </div>
+            </form>
+          </div>
+        ) : (
+          <>
         {/* Tabs */}
         <div
           className="flex flex-wrap gap-1.5 border-b px-6 py-3 text-xs"
@@ -902,6 +1074,8 @@ export function CreatorStudioModal({
             </form>
           )}
         </div>
+          </>
+        )}
       </div>
     </div>
   );

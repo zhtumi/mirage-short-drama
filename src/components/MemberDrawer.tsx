@@ -22,6 +22,7 @@ interface MemberDrawerProps {
   site: SiteConfig;
   user: CurrentUser | null;
   maxDevices: number;
+  allowDemoControls: boolean;
   onClose: () => void;
   onLogin: (email: string, password: string) => Promise<void>;
   onRegister: (email: string, password: string, name?: string) => Promise<void>;
@@ -47,6 +48,7 @@ export function MemberDrawer({
   site,
   user,
   maxDevices,
+  allowDemoControls,
   onClose,
   onLogin,
   onRegister,
@@ -75,8 +77,11 @@ export function MemberDrawer({
       setEditName(user?.name || '');
       setEditMsg(user?.patronMessage || '');
       setError('');
+      if (!allowDemoControls && tab === 'demo') {
+        setTab('card');
+      }
     }
-  }, [open, user]);
+  }, [open, user, allowDemoControls, tab]);
 
   if (!open) return null;
 
@@ -178,7 +183,7 @@ export function MemberDrawer({
             { id: 'card', label: '通行证' },
             { id: 'devices', label: `设备护盾 (${user?.sessions.length || 0}/${maxDevices})` },
             { id: 'history', label: '订单账本' },
-            { id: 'demo', label: '体验切换' },
+            ...(allowDemoControls ? [{ id: 'demo', label: '体验切换' }] : []),
           ].map((item) => (
             <button
               key={item.id}
@@ -198,7 +203,7 @@ export function MemberDrawer({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-6">
-          {tab === 'demo' && (
+          {allowDemoControls && tab === 'demo' && (
             <div className="space-y-4">
               <div className="text-xs leading-relaxed text-[var(--text-secondary)]">
                 一键切换 4 种会员等级，实时测试放映室双线流解锁、隐形防盗水印、AI 实验产品权限与下集反转投票。
@@ -281,7 +286,7 @@ export function MemberDrawer({
                   </div>
 
                   <form onSubmit={handleAuth} className="space-y-3.5">
-                    {authMode === 'login' && (
+                    {authMode === 'login' && allowDemoControls && (
                       <div
                         className="rounded-xl border px-3 py-2 text-[11px] text-[var(--text-secondary)]"
                         style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-subtle)' }}
@@ -371,29 +376,31 @@ export function MemberDrawer({
                     </button>
                   </form>
 
-                  <div className="border-t pt-5" style={{ borderColor: 'var(--border)' }}>
-                    <div className="text-xs font-medium text-[var(--text)]">
-                      免输入快速预览会员视角
+                  {allowDemoControls && (
+                    <div className="border-t pt-5" style={{ borderColor: 'var(--border)' }}>
+                      <div className="text-xs font-medium text-[var(--text)]">
+                        免输入快速预览会员视角
+                      </div>
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onSwitchDemoPersona('companion')}
+                          className="rounded-xl border px-3 py-2.5 text-xs text-[var(--accent)] hover:bg-[var(--accent-soft)] cursor-pointer"
+                          style={{ borderColor: 'var(--accent-border)' }}
+                        >
+                          一键体验「同行者」
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onSwitchDemoPersona('coproducer')}
+                          className="rounded-xl border px-3 py-2.5 text-xs text-[var(--text)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                          style={{ borderColor: 'var(--border-strong)' }}
+                        >
+                          一键体验「联合出品人」
+                        </button>
+                      </div>
                     </div>
-                    <div className="mt-3 grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => onSwitchDemoPersona('companion')}
-                        className="rounded-xl border px-3 py-2.5 text-xs text-[var(--accent)] hover:bg-[var(--accent-soft)] cursor-pointer"
-                        style={{ borderColor: 'var(--accent-border)' }}
-                      >
-                        一键体验「同行者」
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onSwitchDemoPersona('coproducer')}
-                        className="rounded-xl border px-3 py-2.5 text-xs text-[var(--text)] hover:bg-[var(--bg-subtle)] cursor-pointer"
-                        style={{ borderColor: 'var(--border-strong)' }}
-                      >
-                        一键体验「联合出品人」
-                      </button>
-                    </div>
-                  </div>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-5">

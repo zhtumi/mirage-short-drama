@@ -20,6 +20,7 @@ interface PatronageModalProps {
   paymentConfig: PaymentConfig;
   user: CurrentUser | null;
   brandName: string;
+  allowDemoControls: boolean;
   onClose: () => void;
   onCheckout: (payload: {
     tierId: Exclude<TierId, 'free'>;
@@ -58,6 +59,7 @@ export function PatronageModal({
   paymentConfig,
   user,
   brandName,
+  allowDemoControls,
   onClose,
   onCheckout,
   onRedeemCode,
@@ -297,15 +299,20 @@ export function PatronageModal({
             {modalTab === 'redeem' ? (
               <form onSubmit={handleRedeem} className="mt-5 space-y-4">
                 <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-                  把在微店 / 面包多 / 闲鱼自动发货收到的 12 位通行码粘到下方，1 秒激活对应会员等级与有效期（马上体验点测试码：
-                  <button
-                    type="button"
-                    onClick={() => setRedeemCode('APP-COMP-2026')}
-                    className="mx-1 font-mono-archive text-[var(--accent)] underline cursor-pointer"
-                  >
-                    APP-COMP-2026
-                  </button>
-                  ）。
+                  把在微店 / 面包多 / 闲鱼自动发货收到的 12 位通行码粘到下方，1 秒激活对应会员等级与有效期。
+                  {allowDemoControls && (
+                    <>
+                      （马上体验点测试码：
+                      <button
+                        type="button"
+                        onClick={() => setRedeemCode('APP-COMP-2026')}
+                        className="mx-1 font-mono-archive text-[var(--accent)] underline cursor-pointer"
+                      >
+                        APP-COMP-2026
+                      </button>
+                      ）
+                    </>
+                  )}
                 </p>
 
                 <div>
@@ -547,23 +554,36 @@ export function PatronageModal({
                       type="button"
                       disabled={submitting}
                       onClick={() => runCheckout(false)}
-                      className="inline-flex items-center gap-1.5 rounded-full border px-4 py-2.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--bg-subtle)] cursor-pointer disabled:opacity-50"
-                      style={{ borderColor: 'var(--border-strong)' }}
+                      className={
+                        allowDemoControls
+                          ? 'inline-flex items-center gap-1.5 rounded-full border px-4 py-2.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--bg-subtle)] cursor-pointer disabled:opacity-50'
+                          : 'inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-medium transition-all hover:brightness-110 cursor-pointer disabled:opacity-50'
+                      }
+                      style={
+                        allowDemoControls
+                          ? { borderColor: 'var(--border-strong)' }
+                          : { backgroundColor: 'var(--accent)', color: '#14110e' }
+                      }
                     >
-                      <ExternalLink className="h-3.5 w-3.5 text-[var(--accent)]" />
+                      <ExternalLink
+                        className="h-3.5 w-3.5"
+                        style={allowDemoControls ? { color: 'var(--accent)' } : undefined}
+                      />
                       <span>前往小店领通行码</span>
                     </button>
 
-                    <button
-                      type="button"
-                      disabled={submitting}
-                      onClick={() => runCheckout(true)}
-                      className="inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-medium transition-all hover:brightness-110 cursor-pointer disabled:opacity-50"
-                      style={{ backgroundColor: 'var(--accent)', color: '#14110e' }}
-                    >
-                      <Flame className="h-3.5 w-3.5" />
-                      <span>{submitting ? '激活中...' : '演示：直接体验开通'}</span>
-                    </button>
+                    {allowDemoControls && (
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => runCheckout(true)}
+                        className="inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-medium transition-all hover:brightness-110 cursor-pointer disabled:opacity-50"
+                        style={{ backgroundColor: 'var(--accent)', color: '#14110e' }}
+                      >
+                        <Flame className="h-3.5 w-3.5" />
+                        <span>{submitting ? '激活中...' : '演示：直接体验开通'}</span>
+                      </button>
+                    )}
                   </div>
                 </div>
 

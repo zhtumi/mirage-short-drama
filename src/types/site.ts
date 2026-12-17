@@ -246,6 +246,11 @@ export interface CurrentUser {
   sessions: ActiveSession[];
 }
 
+export interface SiteSecurity {
+  adminPinRequired: boolean;
+  productionLocked: boolean;
+}
+
 export interface BootstrapPayload {
   site: SiteConfig;
   stats: SiteStats;
@@ -258,6 +263,7 @@ export interface BootstrapPayload {
   poll: PatronPoll;
   patrons: PatronWallEntry[];
   coffees: CoffeeEntry[];
+  security?: SiteSecurity;
 }
 
 export interface AdminRedeemCode {

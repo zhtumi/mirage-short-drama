@@ -1,4 +1,4 @@
-import { Film, Globe, Moon, SlidersHorizontal, Sparkles, Sun, User } from 'lucide-react';
+import { Film, Globe, Lock, Moon, SlidersHorizontal, Sparkles, Sun, User } from 'lucide-react';
 import type { CurrentUser, Lang, SiteConfig } from '../types/site';
 import { TIER_META, getTierBadgeStyle } from '../lib/tiers';
 
@@ -7,6 +7,7 @@ interface NavbarProps {
   user: CurrentUser | null;
   theme: 'dark' | 'light';
   lang: Lang;
+  studioLocked?: boolean;
   onToggleTheme: () => void;
   onToggleLang: () => void;
   onOpenMember: () => void;
@@ -18,6 +19,7 @@ export function Navbar({
   user,
   theme,
   lang,
+  studioLocked = false,
   onToggleTheme,
   onToggleLang,
   onOpenMember,
@@ -92,11 +94,19 @@ export function Navbar({
           <button
             type="button"
             onClick={onOpenAdmin}
-            title="创作者工作台（收款通道、通行码生成与内容发布）"
+            title={
+              studioLocked
+                ? '创作者工作台（已启用管理口令锁）'
+                : '创作者工作台（收款通道、通行码生成与内容发布）'
+            }
             className="inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text)] cursor-pointer"
             style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-subtle)' }}
           >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
+            {studioLocked ? (
+              <Lock className="h-3.5 w-3.5 text-[var(--accent)]" />
+            ) : (
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+            )}
             <span className="hidden sm:inline">{isEn ? 'Studio' : '工作台'}</span>
           </button>
 
