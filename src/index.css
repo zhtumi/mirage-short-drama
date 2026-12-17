@@ -1,0 +1,128 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="dark"] {
+  --bg: #0e0d0c;
+  --bg-elevated: #161412;
+  --bg-card: #1c1916;
+  --bg-card-hover: #231f1b;
+  --bg-subtle: rgba(242, 236, 225, 0.045);
+  --border: rgba(242, 236, 225, 0.09);
+  --border-strong: rgba(242, 236, 225, 0.18);
+  --text: #f2ece1;
+  --text-secondary: #beb4a4;
+  --text-muted: #93897b;
+  --accent: #d9a45b;
+  --accent-strong: #ebb973;
+  --accent-soft: rgba(217, 164, 91, 0.14);
+  --accent-border: rgba(217, 164, 91, 0.35);
+  --terracotta: #cc7b57;
+  --terracotta-soft: rgba(204, 123, 87, 0.15);
+  --sage: #7ea68a;
+  --sage-soft: rgba(126, 166, 138, 0.14);
+  --shadow-card: 0 24px 60px -24px rgba(0, 0, 0, 0.72);
+  --grain-opacity: 0.035;
+}
+
+[data-theme="light"] {
+  --bg: #f6f1e8;
+  --bg-elevated: #efe8dc;
+  --bg-card: #fbf8f2;
+  --bg-card-hover: #ffffff;
+  --bg-subtle: rgba(28, 25, 23, 0.045);
+  --border: rgba(28, 25, 23, 0.1);
+  --border-strong: rgba(28, 25, 23, 0.22);
+  --text: #1c1917;
+  --text-secondary: #514a40;
+  --text-muted: #685f52;
+  --accent: #a66d29;
+  --accent-strong: #8d591c;
+  --accent-soft: rgba(166, 109, 41, 0.11);
+  --accent-border: rgba(166, 109, 41, 0.32);
+  --terracotta: #b05635;
+  --terracotta-soft: rgba(176, 86, 53, 0.12);
+  --sage: #487556;
+  --sage-soft: rgba(72, 117, 86, 0.12);
+  --shadow-card: 0 22px 48px -26px rgba(45, 34, 18, 0.18);
+  --grain-opacity: 0.02;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--bg);
+  color: var(--text);
+}
+
+.font-serif-editorial {
+  font-family: "Noto Serif SC", "Cormorant Garamond", "Songti SC", Georgia, serif;
+}
+
+.font-display-en {
+  font-family: "Cormorant Garamond", Georgia, serif;
+}
+
+.font-mono-archive {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.film-grain {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  opacity: var(--grain-opacity);
+  background-image: radial-gradient(rgba(255, 248, 232, 0.65) 0.5px, transparent 0.5px);
+  background-size: 3px 3px;
+}
+
+.editorial-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.editorial-card:hover {
+  border-color: var(--border-strong);
+}
+
+.patron-card-surface {
+  background:
+    radial-gradient(circle at 85% 18%, rgba(217, 164, 91, 0.24), transparent 46%),
+    radial-gradient(circle at 12% 92%, rgba(204, 123, 87, 0.18), transparent 44%),
+    linear-gradient(135deg, #1b1713 0%, #12100e 58%, #1d1812 100%);
+  border: 1px solid rgba(217, 164, 91, 0.36);
+  color: #f4eee3;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+@keyframes pulseSoft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+.animate-pulse-soft {
+  animation: pulseSoft 2.6s ease-in-out infinite;
+}

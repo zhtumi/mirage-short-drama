@@ -1,0 +1,31 @@
+services:
+  app:
+    build: .
+    container_name: mirage-archive-app
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/server/data
+    expose:
+      - "3840"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: mirage-archive-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - SITE_DOMAIN=${SITE_DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,583 @@
+import { useEffect, useState } from 'react';
+import {
+  CheckCircle2,
+  ExternalLink,
+  Flame,
+  KeyRound,
+  ShieldCheck,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import type { CurrentUser, PaymentConfig, TierDefinition, TierId } from '../types/site';
+import { TIER_META } from '../lib/tiers';
+
+interface PatronageModalProps {
+  open: boolean;
+  initialMode: 'checkout' | 'redeem';
+  initialTierId: Exclude<TierId, 'free'>;
+  initialBillingCycle: 'monthly' | 'yearly';
+  tiers: TierDefinition[];
+  paymentConfig: PaymentConfig;
+  user: CurrentUser | null;
+  brandName: string;
+  onClose: () => void;
+  onCheckout: (payload: {
+    tierId: Exclude<TierId, 'free'>;
+    billingCycle: 'monthly' | 'yearly';
+    channelId: string;
+    paymentMethod: string;
+    name: string;
+    email: string;
+    message: string;
+    simulateInstant: boolean;
+  }) => Promise<{
+    mode: 'redirect' | 'confirmed';
+    redirectUrl?: string;
+    receipt?: { orderId: string; amountCny: number; expiresAt: string };
+  }>;
+  onRedeemCode: (payload: {
+    code: string;
+    email?: string;
+    name?: string;
+  }) => Promise<{
+    orderId: string;
+    code: string;
+    tierId: Exclude<TierId, 'free'>;
+    durationDays: number;
+    expiresAt: string;
+  }>;
+  onOpenMemberCard: () => void;
+}
+
+export function PatronageModal({
+  open,
+  initialMode,
+  initialTierId,
+  initialBillingCycle,
+  tiers,
+  paymentConfig,
+  user,
+  brandName,
+  onClose,
+  onCheckout,
+  onRedeemCode,
+  onOpenMemberCard,
+}: PatronageModalProps) {
+  const [modalTab, setModalTab] = useState<'checkout' | 'redeem'>(initialMode);
+  const [tierId, setTierId] = useState<Exclude<TierId, 'free'>>(initialTierId);
+  const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>(initialBillingCycle);
+  const [channelId, setChannelId] = useState<string>(paymentConfig.channels[0]?.id || 'weidian');
+  const [paymentMethod, setPaymentMethod] = useState<string>('微信支付');
+  const [name, setName] = useState(user?.name || '');
+  const [email, setEmail] = useState(user?.email || '');
+  const [message, setMessage] = useState(user?.patronMessage || '');
+  const [redeemCode, setRedeemCode] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [redirectInfo, setRedirectInfo] = useState<{ url: string; channelName: string } | null>(
+    null,
+  );
+  const [confirmed, setConfirmed] = useState<{
+    orderId: string;
+    label: string;
+    expiresAt?: string;
+    tierName: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setModalTab(initialMode);
+    setTierId(initialTierId);
+    setBillingCycle(initialBillingCycle);
+    setChannelId(paymentConfig.channels.find((c) => c.enabled)?.id || 'weidian');
+    setPaymentMethod('微信支付');
+    setName(user?.name || '');
+    setEmail(user?.email || '');
+    setMessage(user?.patronMessage || '');
+    setRedeemCode('');
+    setError('');
+    setRedirectInfo(null);
+    setConfirmed(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialMode, initialTierId, initialBillingCycle]);
+
+  if (!open) return null;
+
+  const selectedTier = tiers.find((t) => t.id === tierId) || tiers[1] || tiers[0];
+  const selectedChannel =
+    paymentConfig.channels.find((c) => c.id === channelId) || paymentConfig.channels[0];
+  const amount =
+    billingCycle === 'yearly' ? selectedTier.yearlyPrice : selectedTier.monthlyPrice;
+
+  const runCheckout = async (simulateInstant: boolean) => {
+    setError('');
+    setSubmitting(true);
+    try {
+      const res = await onCheckout({
+        tierId: selectedTier.id,
+        billingCycle,
+        channelId: selectedChannel.id,
+        paymentMethod,
+        name: name.trim(),
+        email: email.trim() || 'guest@mirage-drama.example',
+        message: message.trim(),
+        simulateInstant,
+      });
+
+      if (res.mode === 'redirect' && res.redirectUrl) {
+        setRedirectInfo({ url: res.redirectUrl, channelName: selectedChannel.name });
+        window.open(res.redirectUrl, '_blank', 'noopener,noreferrer');
+      } else if (res.mode === 'confirmed' && res.receipt) {
+        setConfirmed({
+          orderId: res.receipt.orderId,
+          label: `¥${res.receipt.amountCny} · ${paymentMethod}`,
+          expiresAt: res.receipt.expiresAt,
+          tierName: selectedTier.name,
+        });
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '操作失败，请检查输入');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRedeem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setSubmitting(true);
+    try {
+      const receipt = await onRedeemCode({
+        code: redeemCode.trim(),
+        email: email.trim() || undefined,
+        name: name.trim() || undefined,
+      });
+      setConfirmed({
+        orderId: receipt.orderId,
+        label: `通行码 ${receipt.code} · ${receipt.durationDays} 天`,
+        expiresAt: receipt.expiresAt,
+        tierName: TIER_META[receipt.tierId].name,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '通行码兑换失败');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+      onClick={onClose}
+    >
+      <div
+        className="relative max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border p-6 shadow-2xl sm:p-8"
+        style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-strong)' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute top-5 right-5 inline-flex h-8 w-8 items-center justify-center rounded-full border text-[var(--text-secondary)] hover:text-[var(--text)] cursor-pointer"
+          style={{ borderColor: 'var(--border)' }}
+          aria-label="关闭"
+        >
+          <X className="h-4 w-4" />
+        </button>
+
+        {confirmed ? (
+          <div className="py-4 text-center">
+            <div
+              className="mx-auto flex h-12 w-12 items-center justify-center rounded-full"
+              style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+            >
+              <CheckCircle2 className="h-6 w-6" />
+            </div>
+            <div className="mt-4 font-mono-archive text-xs tracking-widest text-[var(--accent)] uppercase">
+              PASS ACTIVATED · {confirmed.orderId}
+            </div>
+            <h3 className="mt-2 font-serif-editorial text-2xl font-semibold text-[var(--text)]">
+              欢迎成为「{confirmed.tierName}」，通行证已激活
+            </h3>
+            <p className="mt-2.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+              全站纯净高清完整版、《附身 APP》合集、多智能体剧本工具与下集脑洞反转投票已立即为你解锁！
+            </p>
+
+            <div className="patron-card-surface mx-auto mt-6 max-w-sm rounded-2xl p-5 text-left">
+              <div className="flex items-center justify-between text-[11px] opacity-80">
+                <span className="font-mono-archive tracking-widest uppercase">{brandName}</span>
+                <span className="font-mono-archive text-[#ebb973]">
+                  {user?.memberNo || '#NEW'}
+                </span>
+              </div>
+              <div className="mt-5 font-serif-editorial text-xl font-semibold">
+                {user?.name || name || '同行者'}
+              </div>
+              <div className="mt-1 flex items-center justify-between text-xs text-[#d6cbb8]">
+                <span>{confirmed.tierName}</span>
+                <span className="font-mono-archive">{confirmed.label}</span>
+              </div>
+              {confirmed.expiresAt && (
+                <div className="mt-3 border-t border-white/10 pt-2.5 font-mono-archive text-[10px] text-[#aba08e]">
+                  有效期至：{confirmed.expiresAt.slice(0, 10)} · 最多 2 台设备同时在线
+                </div>
+              )}
+            </div>
+
+            <div className="mt-7 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenMemberCard();
+                }}
+                className="rounded-full px-6 py-2.5 text-sm font-medium cursor-pointer"
+                style={{ backgroundColor: 'var(--accent)', color: '#14110e' }}
+              >
+                查看我的数字通行证
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-full border px-5 py-2.5 text-sm text-[var(--text-secondary)] cursor-pointer"
+                style={{ borderColor: 'var(--border-strong)' }}
+              >
+                回到剧场看全集
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div>
+            <div className="inline-flex items-center gap-1.5 font-mono-archive text-[11px] tracking-widest text-[var(--accent)] uppercase">
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>2-STEP PATRON PASS</span>
+            </div>
+            <h3 className="mt-2 font-serif-editorial text-2xl font-semibold text-[var(--text)]">
+              两步成为同行者 · 微信 / 支付宝直通
+            </h3>
+
+            {/* Mode Switcher */}
+            <div
+              className="mt-4 inline-flex rounded-full border p-1 text-xs"
+              style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-elevated)' }}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setModalTab('checkout');
+                  setError('');
+                }}
+                className="rounded-full px-4 py-1.5 font-medium cursor-pointer"
+                style={
+                  modalTab === 'checkout'
+                    ? { backgroundColor: 'var(--accent)', color: '#14110e' }
+                    : { color: 'var(--text-secondary)' }
+                }
+              >
+                第 1 步：去小店领通行码
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setModalTab('redeem');
+                  setError('');
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 font-medium cursor-pointer"
+                style={
+                  modalTab === 'redeem'
+                    ? { backgroundColor: 'var(--accent)', color: '#14110e' }
+                    : { color: 'var(--text-secondary)' }
+                }
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                <span>第 2 步：粘贴 12 位通行码激活</span>
+              </button>
+            </div>
+
+            {modalTab === 'redeem' ? (
+              <form onSubmit={handleRedeem} className="mt-5 space-y-4">
+                <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                  把在微店 / 面包多 / 闲鱼自动发货收到的 12 位通行码粘到下方，1 秒激活对应会员等级与有效期（马上体验点测试码：
+                  <button
+                    type="button"
+                    onClick={() => setRedeemCode('APP-COMP-2026')}
+                    className="mx-1 font-mono-archive text-[var(--accent)] underline cursor-pointer"
+                  >
+                    APP-COMP-2026
+                  </button>
+                  ）。
+                </p>
+
+                <div>
+                  <label className="mb-1 block text-xs text-[var(--text-secondary)]">
+                    12 位通行码
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={redeemCode}
+                    onChange={(e) => setRedeemCode(e.target.value.toUpperCase())}
+                    placeholder="例如：APP-COMP-2026"
+                    className="w-full rounded-xl border px-3.5 py-2.5 font-mono-archive text-sm tracking-wider text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                    style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-elevated)' }}
+                  />
+                </div>
+
+                {!user && (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-xs text-[var(--text-secondary)]">
+                        绑定邮箱（用于以后找回通行证）
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="you@example.com"
+                        className="w-full rounded-xl border px-3.5 py-2.5 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                        style={{
+                          borderColor: 'var(--border)',
+                          backgroundColor: 'var(--bg-elevated)',
+                        }}
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs text-[var(--text-secondary)]">
+                        鸣谢墙称呼
+                      </label>
+                      <input
+                        type="text"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="你的昵称"
+                        className="w-full rounded-xl border px-3.5 py-2.5 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                        style={{
+                          borderColor: 'var(--border)',
+                          backgroundColor: 'var(--bg-elevated)',
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {error && (
+                  <div className="rounded-xl bg-red-500/15 px-3.5 py-2 text-xs text-red-400">
+                    {error}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full py-3 text-sm font-medium cursor-pointer disabled:opacity-50"
+                  style={{ backgroundColor: 'var(--accent)', color: '#14110e' }}
+                >
+                  <KeyRound className="h-4 w-4" />
+                  <span>{submitting ? '正在核销...' : '1 秒核销并激活通行证'}</span>
+                </button>
+              </form>
+            ) : (
+              <div className="mt-5 space-y-4">
+                {/* Tier selector */}
+                <div className="grid grid-cols-3 gap-2">
+                  {tiers.map((t) => {
+                    const active = t.id === selectedTier.id;
+                    const price = billingCycle === 'yearly' ? t.yearlyPrice : t.monthlyPrice;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setTierId(t.id)}
+                        className="rounded-2xl border p-3 text-left transition-all cursor-pointer"
+                        style={
+                          active
+                            ? {
+                                borderColor: 'var(--accent-border)',
+                                backgroundColor: 'var(--accent-soft)',
+                              }
+                            : {
+                                borderColor: 'var(--border)',
+                                backgroundColor: 'var(--bg-elevated)',
+                              }
+                        }
+                      >
+                        <div className="text-xs font-medium text-[var(--text)]">{t.name}</div>
+                        <div className="mt-1 font-mono-archive text-sm font-semibold text-[var(--accent)]">
+                          ¥{price}
+                          <span className="text-[10px] font-normal text-[var(--text-muted)]">
+                            /{billingCycle === 'yearly' ? '年' : '月'}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Shop Channel Selector */}
+                <div>
+                  <div className="mb-2 text-xs text-[var(--text-secondary)]">
+                    选择你习惯的付款小店（均自动发 12 位通行码，付完切到第 2 步粘贴即可）
+                  </div>
+                  <div className="space-y-2">
+                    {paymentConfig.channels
+                      .filter((c) => c.enabled)
+                      .map((ch) => {
+                        const active = ch.id === selectedChannel.id;
+                        return (
+                          <button
+                            key={ch.id}
+                            type="button"
+                            onClick={() => {
+                              setChannelId(ch.id);
+                              setPaymentMethod(ch.methods[0] || '微信支付');
+                              setRedirectInfo(null);
+                            }}
+                            className="w-full rounded-2xl border p-3.5 text-left transition-all cursor-pointer"
+                            style={
+                              active
+                                ? {
+                                    borderColor: 'var(--accent-border)',
+                                    backgroundColor: 'var(--accent-soft)',
+                                  }
+                                : {
+                                    borderColor: 'var(--border)',
+                                    backgroundColor: 'var(--bg-elevated)',
+                                  }
+                            }
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs font-medium text-[var(--text)]">
+                                {ch.name}
+                              </span>
+                              <span className="text-[10px] text-[var(--accent)]">
+                                {ch.recommendedFor}
+                              </span>
+                            </div>
+                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                              {ch.methods.map((m) => (
+                                <span
+                                  key={m}
+                                  className="rounded px-1.5 py-0.5 font-mono-archive text-[10px] text-[var(--text-secondary)]"
+                                  style={{ backgroundColor: 'var(--bg-card)' }}
+                                >
+                                  {m}
+                                </span>
+                              ))}
+                            </div>
+                            <p className="mt-2 text-[11px] leading-relaxed text-[var(--text-muted)]">
+                              {ch.note}
+                            </p>
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
+
+                {/* Member Info */}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs text-[var(--text-secondary)]">
+                      你的称呼（鸣谢墙署名）
+                    </label>
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="印在数字通行证与鸣谢墙"
+                      className="w-full rounded-xl border px-3.5 py-2 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                      style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-elevated)' }}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-[var(--text-secondary)]">
+                      绑定邮箱（登录通行证用）
+                    </label>
+                    <input
+                      type="email"
+                      disabled={Boolean(user)}
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      className="w-full rounded-xl border px-3.5 py-2 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)] disabled:opacity-70"
+                      style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-elevated)' }}
+                    />
+                  </div>
+                </div>
+
+                {redirectInfo && (
+                  <div
+                    className="rounded-2xl border p-3.5 text-xs"
+                    style={{
+                      borderColor: 'var(--accent-border)',
+                      backgroundColor: 'var(--accent-soft)',
+                    }}
+                  >
+                    <div className="font-medium text-[var(--text)]">
+                      已为你打开：{redirectInfo.channelName}
+                    </div>
+                    <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+                      完成付款后，把自动发货弹出的 12 位通行码复制下来，点上方「第 2 步：粘贴 12 位通行码激活」即可 1 秒解锁！
+                    </p>
+                  </div>
+                )}
+
+                {error && (
+                  <div className="rounded-xl bg-red-500/15 px-3.5 py-2 text-xs text-red-400">
+                    {error}
+                  </div>
+                )}
+
+                <div
+                  className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between"
+                  style={{ borderColor: 'var(--border)' }}
+                >
+                  <div>
+                    <div className="text-[11px] text-[var(--text-muted)]">对应方案</div>
+                    <div className="font-mono-archive text-xl font-semibold text-[var(--text)]">
+                      ¥{amount}
+                      <span className="ml-1 text-xs font-normal text-[var(--text-muted)]">
+                        / {billingCycle === 'yearly' ? '年' : '月'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => runCheckout(false)}
+                      className="inline-flex items-center gap-1.5 rounded-full border px-4 py-2.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--bg-subtle)] cursor-pointer disabled:opacity-50"
+                      style={{ borderColor: 'var(--border-strong)' }}
+                    >
+                      <ExternalLink className="h-3.5 w-3.5 text-[var(--accent)]" />
+                      <span>前往小店领通行码</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => runCheckout(true)}
+                      className="inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-medium transition-all hover:brightness-110 cursor-pointer disabled:opacity-50"
+                      style={{ backgroundColor: 'var(--accent)', color: '#14110e' }}
+                    >
+                      <Flame className="h-3.5 w-3.5" />
+                      <span>{submitting ? '激活中...' : '演示：直接体验开通'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-1.5 text-[11px] text-[var(--text-muted)]">
+                  <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--sage)]" />
+                  <span>
+                    创作者可在右上角「工作台 → 小店与卡密」随时填入自己的微店 / 面包多 / 闲鱼商品链接，并一键批量导出纯文本 12 位通行码导入自动发货库。
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
