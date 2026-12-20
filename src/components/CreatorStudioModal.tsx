@@ -19,9 +19,11 @@ import {
 import type {
   AdminOrder,
   AdminRedeemCode,
+  ArchiveWork,
   PaymentConfig,
   SiteConfig,
   TierId,
+  WorkAccessMode,
 } from '../types/site';
 import { ApiError, api, setStoredAdminPin } from '../lib/api';
 import { TIER_META } from '../lib/tiers';
@@ -29,6 +31,7 @@ import { TIER_META } from '../lib/tiers';
 interface CreatorStudioModalProps {
   open: boolean;
   site: SiteConfig;
+  works: ArchiveWork[];
   paymentConfig: PaymentConfig;
   adminPinRequired: boolean;
   adminUnlocked: boolean;
@@ -53,6 +56,11 @@ interface CreatorStudioModalProps {
     duration: string;
     aspectRatio: string;
     minTier: TierId;
+    volumeId?: string;
+    volumeLabel?: string;
+    accessMode?: WorkAccessMode;
+    archivePriceCny?: number;
+    memberArchivePriceCny?: number;
     summary: string;
     directorNote?: string;
     cover: string;
@@ -71,6 +79,7 @@ const COVER_PRESETS = [
 export function CreatorStudioModal({
   open,
   site,
+  works,
   paymentConfig,
   adminPinRequired,
   adminUnlocked,
@@ -110,8 +119,11 @@ export function CreatorStudioModal({
   // Redeem codes & orders
   const [codes, setCodes] = useState<AdminRedeemCode[]>([]);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [genGrantType, setGenGrantType] = useState<'membership' | 'volume'>('membership');
   const [genTier, setGenTier] = useState<Exclude<TierId, 'free'>>('companion');
   const [genDays, setGenDays] = useState(30);
+  const [genVolumeId, setGenVolumeId] = useState('2026-11');
+  const [genVolumeLabel, setGenVolumeLabel] = useState('2026年11月卷 (4集完整版)');
   const [genCount, setGenCount] = useState(5);
   const [genNote, setGenNote] = useState('老群首批直通码');
 
@@ -126,12 +138,20 @@ export function CreatorStudioModal({
   const [workEnTitle, setWorkEnTitle] = useState('');
   const [workSeries, setWorkSeries] = useState('possession');
   const [workCategory, setWorkCategory] = useState<'film' | 'cut' | 'process'>('cut');
-  const [workDuration, setWorkDuration] = useState('09:30');
-  const [workRatio, setWorkRatio] = useState('2.39:1');
-  const [workTier, setWorkTier] = useState<TierId>('companion');
+  const [workDuration, setWorkDuration] = useState('当月 4 集完整版');
+  const [workRatio, setWorkRatio] = useState('9:16 竖屏');
+  const [workTier, setWorkTier] = useState<TierId>('lightkeeper');
+  const [workVolumeId, setWorkVolumeId] = useState('2027-02');
+  const [workAccessMode, setWorkAccessMode] = useState<WorkAccessMode>('monthly-window');
+  const [workArchivePrice, setWorkArchivePrice] = useState(49);
+  const [workMemberPrice, setWorkMemberPrice] = useState(25);
   const [workCover, setWorkCover] = useState('./images/work-overpass.jpg');
   const [workSummary, setWorkSummary] = useState('');
   const [workNote, setWorkNote] = useState('');
+
+  const knownVolumes = works
+    .filter((w) => w.volumeId)
+    .map((w) => ({ id: w.volumeId!, label: w.volumeLabel || w.title }));
 
   const handleAdminError = (err: unknown, fallback: string) => {
     if (err instanceof ApiError && err.status === 403) {
@@ -257,14 +277,28 @@ export function CreatorStudioModal({
     e.preventDefault();
     setSaving(true);
     try {
-      const res = await api.adminGenerateCodes({
-        tierId: genTier,
-        durationDays: genDays,
-        count: genCount,
-        note: genNote,
-      });
+      const res =
+        genGrantType === 'volume'
+          ? await api.adminGenerateCodes({
+              grantType: 'volume',
+              volumeId: genVolumeId.trim(),
+              volumeLabel: genVolumeLabel.trim() || `${genVolumeId.trim()} 月度作品卷`,
+              count: genCount,
+              note: genNote,
+            })
+          : await api.adminGenerateCodes({
+              grantType: 'membership',
+              tierId: genTier,
+              durationDays: genDays,
+              count: genCount,
+              note: genNote,
+            });
       await refreshAdminOverview();
-      onNotify(`已成功批量生成 ${res.created.length} 个 12 位通行码`);
+      onNotify(
+        genGrantType === 'volume'
+          ? `已成功批量生成 ${res.created.length} 张「${genVolumeId}」月度永久解锁卡`
+          : `已成功批量生成 ${res.created.length} 个 12 位会员通行码`,
+      );
     } catch (err) {
       handleAdminError(err, '生成通行码失败');
     } finally {
@@ -339,9 +373,14 @@ export function CreatorStudioModal({
         enTitle: workEnTitle.trim() || 'Studio Archive',
         series: workSeries,
         category: workCategory,
-        duration: workDuration.trim() || '08:00',
-        aspectRatio: workRatio.trim() || '2.39:1',
+        duration: workDuration.trim() || '当月 4 集完整版',
+        aspectRatio: workRatio.trim() || '9:16 竖屏',
         minTier: workTier,
+        volumeId: workVolumeId.trim() || undefined,
+        volumeLabel: workVolumeId.trim() ? `${workVolumeId.trim()} 月度作品卷` : undefined,
+        accessMode: workAccessMode,
+        archivePriceCny: workArchivePrice,
+        memberArchivePriceCny: workMemberPrice,
         summary: workSummary.trim(),
         directorNote: workNote.trim() || workSummary.trim(),
         cover: workCover,
@@ -711,55 +750,162 @@ export function CreatorStudioModal({
                 className="space-y-3 rounded-2xl border p-4"
                 style={{ borderColor: 'var(--accent-border)', backgroundColor: 'var(--accent-soft)' }}
               >
-                <div className="font-medium text-[var(--text)]">
-                  批量签发 12 位同行通行码（适合跨渠道交付、老群老粉迁移与客服补发）
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-medium text-[var(--text)]">
+                    批量签发 12 位通行码 / 月度永久解锁卡（支持活动促销赠卡）
+                  </div>
+                  <div
+                    className="inline-flex rounded-full border p-0.5 text-[11px]"
+                    style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-card)' }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGenGrantType('membership');
+                        setGenNote('月/季会员自动发货批次');
+                      }}
+                      className="rounded-full px-3 py-1 font-medium cursor-pointer"
+                      style={
+                        genGrantType === 'membership'
+                          ? { backgroundColor: 'var(--accent)', color: '#14110e' }
+                          : { color: 'var(--text-secondary)' }
+                      }
+                    >
+                      会员时长通行码
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGenGrantType('volume');
+                        setGenNote('活动促销赠卡 / 往期月卷解锁卡');
+                      }}
+                      className="rounded-full px-3 py-1 font-medium cursor-pointer"
+                      style={
+                        genGrantType === 'volume'
+                          ? { backgroundColor: 'var(--accent)', color: '#14110e' }
+                          : { color: 'var(--text-secondary)' }
+                      }
+                    >
+                      月度解锁卡 / 活动赠卡
+                    </button>
+                  </div>
                 </div>
-                <div className="grid gap-2.5 sm:grid-cols-4">
-                  <select
-                    value={genTier}
-                    onChange={(e) => setGenTier(e.target.value as Exclude<TierId, 'free'>)}
-                    className="rounded-xl border px-3 py-2 text-[var(--text)] outline-none"
-                    style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-card)' }}
-                  >
-                    <option value="lightkeeper">月度会员 (¥30)</option>
-                    <option value="companion">剧场大会员 (¥68 · 提前2集)</option>
-                    <option value="coproducer">超前出品会员 (¥98 · 提前存稿)</option>
-                  </select>
-                  <select
-                    value={genDays}
-                    onChange={(e) => setGenDays(Number(e.target.value))}
-                    className="rounded-xl border px-3 py-2 font-mono-archive text-[var(--text)] outline-none"
-                    style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-card)' }}
-                  >
-                    <option value={30}>30 天 (月度)</option>
-                    <option value={90}>90 天 (季度)</option>
-                    <option value={365}>365 天 (年度)</option>
-                  </select>
-                  <input
-                    type="number"
-                    min={1}
-                    max={50}
-                    value={genCount}
-                    onChange={(e) => setGenCount(Math.max(1, Math.min(50, Number(e.target.value) || 1)))}
-                    className="rounded-xl border px-3 py-2 font-mono-archive text-[var(--text)] outline-none"
-                    style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-card)' }}
-                    placeholder="数量"
-                  />
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl font-medium cursor-pointer"
-                    style={{ backgroundColor: 'var(--accent)', color: '#14110e' }}
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>生成 {genCount} 个</span>
-                  </button>
-                </div>
+
+                {genGrantType === 'membership' ? (
+                  <div className="grid gap-2.5 sm:grid-cols-4">
+                    <select
+                      value={genTier}
+                      onChange={(e) => setGenTier(e.target.value as Exclude<TierId, 'free'>)}
+                      className="rounded-xl border px-3 py-2 text-[var(--text)] outline-none"
+                      style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-card)' }}
+                    >
+                      <option value="lightkeeper">月度会员 (¥30)</option>
+                      <option value="companion">剧场大会员 (¥68 · 提前2集)</option>
+                      <option value="coproducer">超前出品会员 (¥98 · 提前存稿)</option>
+                    </select>
+                    <select
+                      value={genDays}
+                      onChange={(e) => setGenDays(Number(e.target.value))}
+                      className="rounded-xl border px-3 py-2 font-mono-archive text-[var(--text)] outline-none"
+                      style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-card)' }}
+                    >
+                      <option value={30}>30 天 (月卡)</option>
+                      <option value={90}>90 天 (季卡)</option>
+                      <option value={365}>365 天 (年卡)</option>
+                    </select>
+                    <input
+                      type="number"
+                      min={1}
+                      max={50}
+                      value={genCount}
+                      onChange={(e) => setGenCount(Math.max(1, Math.min(50, Number(e.target.value) || 1)))}
+                      className="rounded-xl border px-3 py-2 font-mono-archive text-[var(--text)] outline-none"
+                      style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-card)' }}
+                      placeholder="数量"
+                    />
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl font-medium cursor-pointer"
+                      style={{ backgroundColor: 'var(--accent)', color: '#14110e' }}
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>生成 {genCount} 个</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <span className="text-[var(--text-secondary)]">快速选卷：</span>
+                      {knownVolumes.map((v) => (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => {
+                            setGenVolumeId(v.id);
+                            setGenVolumeLabel(v.label);
+                          }}
+                          className="rounded-full border px-2.5 py-0.5 font-mono-archive cursor-pointer"
+                          style={
+                            genVolumeId === v.id
+                              ? {
+                                  borderColor: 'var(--accent-border)',
+                                  backgroundColor: 'var(--bg-card)',
+                                  color: 'var(--accent)',
+                                }
+                              : { borderColor: 'var(--border)', color: 'var(--text-secondary)' }
+                          }
+                        >
+                          {v.id}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="grid gap-2.5 sm:grid-cols-4">
+                      <input
+                        type="text"
+                        required
+                        value={genVolumeId}
+                        onChange={(e) => setGenVolumeId(e.target.value)}
+                        placeholder="月份ID 如 2026-11"
+                        className="rounded-xl border px-3 py-2 font-mono-archive text-[var(--text)] outline-none"
+                        style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-card)' }}
+                      />
+                      <input
+                        type="text"
+                        value={genVolumeLabel}
+                        onChange={(e) => setGenVolumeLabel(e.target.value)}
+                        placeholder="卷册名 如 2026年11月卷"
+                        className="rounded-xl border px-3 py-2 text-[var(--text)] outline-none"
+                        style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-card)' }}
+                      />
+                      <input
+                        type="number"
+                        min={1}
+                        max={50}
+                        value={genCount}
+                        onChange={(e) => setGenCount(Math.max(1, Math.min(50, Number(e.target.value) || 1)))}
+                        className="rounded-xl border px-3 py-2 font-mono-archive text-[var(--text)] outline-none"
+                        style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-card)' }}
+                        placeholder="数量"
+                      />
+                      <button
+                        type="submit"
+                        disabled={saving}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl font-medium cursor-pointer"
+                        style={{ backgroundColor: 'var(--accent)', color: '#14110e' }}
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>发 {genCount} 张月卷卡</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <input
                   type="text"
                   value={genNote}
                   onChange={(e) => setGenNote(e.target.value)}
-                  placeholder="批次备注（如：Unifans 12月批次 / 老群迁移）"
+                  placeholder="批次备注（如：双旦促销赠卡 / 往期月卷补票 / 休刊补偿赠卡）"
                   className="w-full rounded-xl border px-3 py-2 text-[var(--text)] outline-none"
                   style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-card)' }}
                 />
@@ -791,7 +937,9 @@ export function CreatorStudioModal({
                           {c.code}
                         </span>
                         <span className="text-[var(--text)]">
-                          {TIER_META[c.tierId].name} · {c.durationDays}天
+                          {c.grantType === 'volume' || c.tierId === 'volume'
+                            ? `永久月卷 · ${c.volumeLabel || c.volumeId}`
+                            : `${TIER_META[c.tierId].name} · ${c.durationDays}天`}
                         </span>
                         <span
                           className="rounded-full px-2 py-0.5 text-[10px]"
@@ -1049,6 +1197,56 @@ export function CreatorStudioModal({
                   className="w-full rounded-xl border px-3 py-2 text-[var(--text)] outline-none"
                   style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-elevated)' }}
                 />
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-4">
+                <div>
+                  <label className="mb-1 block text-[var(--text-secondary)]">归属月卷 ID</label>
+                  <input
+                    type="text"
+                    value={workVolumeId}
+                    onChange={(e) => setWorkVolumeId(e.target.value)}
+                    placeholder="如 2027-02"
+                    className="w-full rounded-xl border px-3 py-2 font-mono-archive text-[var(--text)] outline-none"
+                    style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-elevated)' }}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[var(--text-secondary)]">月卷模式</label>
+                  <select
+                    value={workAccessMode}
+                    onChange={(e) => setWorkAccessMode(e.target.value as WorkAccessMode)}
+                    className="w-full rounded-xl border px-3 py-2 text-[var(--text)] outline-none"
+                    style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-elevated)' }}
+                  >
+                    <option value="monthly-window">当月热更 (会员畅看)</option>
+                    <option value="early-vault">超前存稿 (提前看)</option>
+                    <option value="archive-pack">往期归档 (需解锁卡)</option>
+                    <option value="free-pilot">免费试看</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-[var(--text-secondary)]">单买原价 (¥)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={workArchivePrice}
+                    onChange={(e) => setWorkArchivePrice(Number(e.target.value) || 0)}
+                    className="w-full rounded-xl border px-3 py-2 font-mono-archive text-[var(--text)] outline-none"
+                    style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-elevated)' }}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[var(--text-secondary)]">会员专享价 (¥)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={workMemberPrice}
+                    onChange={(e) => setWorkMemberPrice(Number(e.target.value) || 0)}
+                    className="w-full rounded-xl border px-3 py-2 font-mono-archive text-[var(--text)] outline-none"
+                    style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-elevated)' }}
+                  />
+                </div>
               </div>
 
               <div>

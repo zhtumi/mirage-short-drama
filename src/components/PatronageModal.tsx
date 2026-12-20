@@ -49,9 +49,12 @@ interface PatronageModalProps {
   }) => Promise<{
     orderId: string;
     code: string;
+    grantType?: 'membership' | 'volume';
     tierId: Exclude<TierId, 'free'>;
+    volumeId?: string;
+    volumeLabel?: string;
     durationDays: number;
-    expiresAt: string;
+    expiresAt: string | null;
   }>;
   onOpenMemberCard: () => void;
 }
@@ -88,8 +91,9 @@ export function PatronageModal({
   const [confirmed, setConfirmed] = useState<{
     orderId: string;
     label: string;
-    expiresAt?: string;
+    expiresAt?: string | null;
     tierName: string;
+    isVolume?: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -167,12 +171,23 @@ export function PatronageModal({
         email: email.trim() || undefined,
         name: name.trim() || undefined,
       });
-      setConfirmed({
-        orderId: receipt.orderId,
-        label: `通行码 ${receipt.code} · ${receipt.durationDays} 天`,
-        expiresAt: receipt.expiresAt,
-        tierName: TIER_META[receipt.tierId].name,
-      });
+      if (receipt.grantType === 'volume') {
+        setConfirmed({
+          orderId: receipt.orderId,
+          label: `月度解锁卡 ${receipt.code} · 永久有效`,
+          expiresAt: null,
+          tierName: receipt.volumeLabel || `${receipt.volumeId} 月度卷`,
+          isVolume: true,
+        });
+      } else {
+        setConfirmed({
+          orderId: receipt.orderId,
+          label: `通行码 ${receipt.code} · ${receipt.durationDays} 天`,
+          expiresAt: receipt.expiresAt,
+          tierName: TIER_META[receipt.tierId].name,
+          isVolume: false,
+        });
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : '通行码兑换失败');
     } finally {
@@ -209,20 +224,24 @@ export function PatronageModal({
               <CheckCircle2 className="h-6 w-6" />
             </div>
             <div className="mt-4 font-mono-archive text-xs tracking-widest text-[var(--accent)] uppercase">
-              PASS ACTIVATED · {confirmed.orderId}
+              {confirmed.isVolume ? 'VOLUME UNLOCKED · 永久入库' : 'PASS ACTIVATED'} · {confirmed.orderId}
             </div>
             <h3 className="mt-2 font-serif-editorial text-2xl font-semibold text-[var(--text)]">
-              欢迎成为「{confirmed.tierName}」，通行证已激活
+              {confirmed.isVolume
+                ? `「${confirmed.tierName}」已永久绑定你的账号`
+                : `欢迎成为「${confirmed.tierName}」，通行证已激活`}
             </h3>
             <p className="mt-2.5 text-sm leading-relaxed text-[var(--text-secondary)]">
-              全站纯净高清完整版、《附身 APP》合集、多智能体剧本工具与下集脑洞反转投票已立即为你解锁！
+              {confirmed.isVolume
+                ? '本卷作品已永久存入你的通行证档案库——即使未来暂停月度订阅，也依然可以随时跨设备回看与下载！'
+                : '当月热更 4 集完整正片、往期月卷会员折扣与对应互动/工具权益已立即为你解锁！'}
             </p>
 
             <div className="patron-card-surface mx-auto mt-6 max-w-sm rounded-2xl p-5 text-left">
               <div className="flex items-center justify-between text-[11px] opacity-80">
                 <span className="font-mono-archive tracking-widest uppercase">{brandName}</span>
                 <span className="font-mono-archive text-[#ebb973]">
-                  {user?.memberNo || '#NEW'}
+                  {confirmed.isVolume ? 'PERMANENT' : user?.memberNo || '#NEW'}
                 </span>
               </div>
               <div className="mt-5 font-serif-editorial text-xl font-semibold">
@@ -232,10 +251,16 @@ export function PatronageModal({
                 <span>{confirmed.tierName}</span>
                 <span className="font-mono-archive">{confirmed.label}</span>
               </div>
-              {confirmed.expiresAt && (
-                <div className="mt-3 border-t border-white/10 pt-2.5 font-mono-archive text-[10px] text-[#aba08e]">
-                  有效期至：{confirmed.expiresAt.slice(0, 10)} · 最多 2 台设备同时在线
+              {confirmed.isVolume ? (
+                <div className="mt-3 border-t border-white/10 pt-2.5 font-mono-archive text-[10px] text-[#9fd1ae]">
+                  永久有效 · 随时在「通行证中心」查看已解锁月度卷册
                 </div>
+              ) : (
+                confirmed.expiresAt && (
+                  <div className="mt-3 border-t border-white/10 pt-2.5 font-mono-archive text-[10px] text-[#aba08e]">
+                    有效期至：{confirmed.expiresAt.slice(0, 10)} · 最多 2 台设备同时在线
+                  </div>
+                )
               )}
             </div>
 
@@ -312,16 +337,24 @@ export function PatronageModal({
             {modalTab === 'redeem' ? (
               <form onSubmit={handleRedeem} className="mt-5 space-y-4">
                 <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-                  把在微店 / 面包多 / 闲鱼自动发货收到的 12 位通行码粘到下方，1 秒激活对应会员等级与有效期。
+                  支持同时核销两种卡片：① <strong>会员时长通行码</strong>（如 <code className="font-mono-archive text-[var(--accent)]">APP-COMP-XXXX</code>）与 ② <strong>往期月度解锁卡 / 活动赠卡</strong>（如 <code className="font-mono-archive text-[var(--accent)]">VOL-2611-XXXX</code>，永久绑定账号不过期）。
                   {allowDemoControls && (
                     <>
-                      （马上体验点测试码：
+                      （体验点：
                       <button
                         type="button"
                         onClick={() => setRedeemCode('APP-COMP-2026')}
                         className="mx-1 font-mono-archive text-[var(--accent)] underline cursor-pointer"
                       >
                         APP-COMP-2026
+                      </button>
+                      /
+                      <button
+                        type="button"
+                        onClick={() => setRedeemCode('VOL-2611-GIFT')}
+                        className="mx-1 font-mono-archive text-[var(--accent)] underline cursor-pointer"
+                      >
+                        VOL-2611-GIFT
                       </button>
                       ）
                     </>
@@ -330,14 +363,14 @@ export function PatronageModal({
 
                 <div>
                   <label className="mb-1 block text-xs text-[var(--text-secondary)]">
-                    12 位通行码
+                    12 位通行码 / 月度解锁卡（含活动赠卡）
                   </label>
                   <input
                     type="text"
                     required
                     value={redeemCode}
                     onChange={(e) => setRedeemCode(e.target.value.toUpperCase())}
-                    placeholder="例如：APP-COMP-2026"
+                    placeholder="如：APP-COMP-XXXX 或 VOL-2611-XXXX"
                     className="w-full rounded-xl border px-3.5 py-2.5 font-mono-archive text-sm tracking-wider text-[var(--text)] outline-none focus:border-[var(--accent)]"
                     style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-elevated)' }}
                   />

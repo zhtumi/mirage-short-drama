@@ -7,7 +7,7 @@ import type {
   TierId,
 } from '../types/site';
 
-const STATIC_STORAGE_KEY = 'mirage_drama_static_db_v2';
+const STATIC_STORAGE_KEY = 'mirage_drama_static_db_v3';
 
 const TIER_RANK: Record<TierId, number> = {
   free: 0,
@@ -757,17 +757,41 @@ function buildPayload(state: StaticDbState): BootstrapPayload {
       progressPercent,
     },
     user: state.currentUser,
-    works: state.bootstrap.works.map((w) => ({
-      ...w,
-      unlocked: hasAccess(userTier, w.minTier),
-      patronBonus: {
-        ...w.patronBonus,
-        downloads: w.patronBonus.downloads.map((d) => ({
-          ...d,
-          unlocked: hasAccess(userTier, d.minTier),
-        })),
-      },
-    })),
+    works: state.bootstrap.works.map((w) => {
+      const ownsVolume = Boolean(
+        w.volumeId && state.currentUser?.ownedVolumes?.some((v) => v.volumeId === w.volumeId),
+      );
+      let unlocked = false;
+      let unlockedReason: 'free' | 'volume-owned' | 'subscription' | 'locked' = 'locked';
+      if (w.minTier === 'free') {
+        unlocked = true;
+        unlockedReason = ownsVolume ? 'volume-owned' : 'free';
+      } else if (ownsVolume) {
+        unlocked = true;
+        unlockedReason = 'volume-owned';
+      } else if (w.accessMode === 'archive-pack') {
+        unlocked = false;
+        unlockedReason = 'locked';
+      } else if (hasAccess(userTier, w.minTier)) {
+        unlocked = true;
+        unlockedReason = 'subscription';
+      }
+      return {
+        ...w,
+        unlocked,
+        unlockedByVolume: ownsVolume,
+        unlockedReason,
+        patronBonus: {
+          ...w.patronBonus,
+          downloads: w.patronBonus.downloads.map((d) => ({
+            ...d,
+            unlocked:
+              ownsVolume ||
+              (w.accessMode !== 'archive-pack' && hasAccess(userTier, d.minTier)),
+          })),
+        },
+      };
+    }),
     aiProducts: state.bootstrap.aiProducts.map((p) => ({
       ...p,
       unlocked: hasAccess(userTier, p.minTier),
@@ -1001,11 +1025,56 @@ export const staticEngine = {
 
     const u = ensureUser(state, payload.email, payload.name);
     const now = new Date().toISOString();
+
+    if (match.grantType === 'volume' && match.volumeId) {
+      if (!u.ownedVolumes) u.ownedVolumes = [];
+      const volLabel = match.volumeLabel || `${match.volumeId} 月度作品卷`;
+      if (!u.ownedVolumes.some((v) => v.volumeId === match.volumeId)) {
+        u.ownedVolumes.unshift({
+          volumeId: match.volumeId,
+          volumeLabel: volLabel,
+          source: 'unlock-card',
+          unlockedAt: now,
+        });
+      }
+      match.status = 'redeemed';
+      match.redeemedByEmail = u.email;
+      match.redeemedAt = now;
+      const orderId = `VOL-${Date.now().toString(36).toUpperCase()}`;
+      u.history.unshift({
+        id: orderId,
+        date: now.slice(0, 10),
+        provider: 'unlock-card',
+        paymentMethod: '月度解锁卡',
+        label: `永久解锁 · ${volLabel} (${clean})`,
+        amount: 0,
+        status: 'confirmed',
+      });
+      saveState(state);
+      return {
+        ok: true,
+        token: 'static',
+        receipt: {
+          orderId,
+          code: clean,
+          grantType: 'volume' as const,
+          tierId: 'lightkeeper' as const,
+          volumeId: match.volumeId,
+          volumeLabel: volLabel,
+          durationDays: 0,
+          expiresAt: null,
+        },
+        bootstrap: buildPayload(state),
+      };
+    }
+
     const baseMs = u.expiresAt && Date.parse(u.expiresAt) > Date.now() ? Date.parse(u.expiresAt) : Date.now();
     const expiresAt = new Date(baseMs + match.durationDays * 86400 * 1000).toISOString();
     if (!u.memberNo) u.memberNo = `#${String(state.nextSeq++).padStart(4, '0')}`;
-    u.tier = match.tierId;
-    u.rawTier = match.tierId;
+    const safeTier: Exclude<TierId, 'free'> =
+      match.tierId === 'volume' ? 'companion' : match.tierId;
+    u.tier = safeTier;
+    u.rawTier = safeTier;
     u.expiresAt = expiresAt;
 
     match.status = 'redeemed';
@@ -1027,7 +1096,7 @@ export const staticEngine = {
       email: u.email,
       provider: 'redeem-code',
       paymentMethod: '12位通行码',
-      tierId: match.tierId,
+      tierId: safeTier,
       durationDays: match.durationDays,
       amountCny: 0,
       status: 'confirmed',
@@ -1035,7 +1104,7 @@ export const staticEngine = {
       createdAt: now,
     });
 
-    const tierObj = state.bootstrap.tiers.find((t) => t.id === match.tierId);
+    const tierObj = state.bootstrap.tiers.find((t) => t.id === safeTier);
     if (tierObj) {
       state.bootstrap.stats.currentPledgedCny += tierObj.monthlyPrice;
       state.bootstrap.stats.totalPatrons += 1;
@@ -1045,7 +1114,14 @@ export const staticEngine = {
     return {
       ok: true,
       token: 'static',
-      receipt: { orderId, code: clean, tierId: match.tierId, durationDays: match.durationDays, expiresAt },
+      receipt: {
+        orderId,
+        code: clean,
+        grantType: 'membership' as const,
+        tierId: safeTier,
+        durationDays: match.durationDays,
+        expiresAt,
+      },
       bootstrap: buildPayload(state),
     };
   },
@@ -1174,30 +1250,62 @@ export const staticEngine = {
   },
 
   adminGenerateCodes: async (payload: {
-    tierId: Exclude<TierId, 'free'>;
-    durationDays: number;
+    grantType?: 'membership' | 'volume';
+    tierId?: Exclude<TierId, 'free'>;
+    volumeId?: string;
+    volumeLabel?: string;
+    durationDays?: number;
     count: number;
     note?: string;
   }) => {
     const state = loadState();
-    const prefixMap = { lightkeeper: 'LITE', companion: 'COMP', coproducer: 'PROD' };
-    const prefix = prefixMap[payload.tierId];
     const now = new Date().toISOString();
     const created: AdminRedeemCode[] = [];
-    for (let i = 0; i < Math.min(50, Math.max(1, payload.count)); i++) {
-      const rand = Math.random().toString(36).slice(2, 7).toUpperCase();
-      const item: AdminRedeemCode = {
-        code: `APP-${prefix}-${rand}`,
-        tierId: payload.tierId,
-        durationDays: payload.durationDays,
-        note: payload.note || `${prefix} ${payload.durationDays}天卡密`,
-        status: 'active',
-        createdAt: now,
-        redeemedByEmail: null,
-        redeemedAt: null,
-      };
-      state.codes.unshift(item);
-      created.push(item);
+    if (payload.grantType === 'volume') {
+      const volId = (payload.volumeId || '2026-11').trim().toLowerCase();
+      const volLabel = payload.volumeLabel || `${volId} 月度作品卷`;
+      const tag = volId.replace(/^20/, '').replace(/-/g, '').toUpperCase().slice(0, 6) || 'VOL';
+      for (let i = 0; i < Math.min(50, Math.max(1, payload.count)); i++) {
+        const rand = Math.random().toString(36).slice(2, 7).toUpperCase();
+        const item: AdminRedeemCode = {
+          code: `VOL-${tag}-${rand}`,
+          grantType: 'volume',
+          tierId: 'volume',
+          volumeId: volId,
+          volumeLabel: volLabel,
+          durationDays: 0,
+          note: payload.note || `月度解锁卡 · ${volLabel}`,
+          status: 'active',
+          createdAt: now,
+          redeemedByEmail: null,
+          redeemedAt: null,
+        };
+        state.codes.unshift(item);
+        created.push(item);
+      }
+    } else {
+      const safeTier = payload.tierId || 'companion';
+      const safeDays = payload.durationDays || 30;
+      const prefixMap = { lightkeeper: 'LITE', companion: 'COMP', coproducer: 'PROD' };
+      const prefix = prefixMap[safeTier];
+      for (let i = 0; i < Math.min(50, Math.max(1, payload.count)); i++) {
+        const rand = Math.random().toString(36).slice(2, 7).toUpperCase();
+        const item: AdminRedeemCode = {
+          code: `APP-${prefix}-${rand}`,
+          grantType: 'membership',
+          tierId: safeTier,
+          volumeId: null,
+          volumeLabel: null,
+          durationDays: safeDays,
+          note: payload.note || `${prefix} ${safeDays}天卡密`,
+          status: 'active',
+          createdAt: now,
+          redeemedByEmail: null,
+          redeemedAt: null,
+        };
+        state.codes.unshift(item);
+        created.push(item);
+      }
     }
     saveState(state);
     return { ok: true, created };
@@ -1245,25 +1353,38 @@ export const staticEngine = {
     duration: string;
     aspectRatio: string;
     minTier: TierId;
+    volumeId?: string;
+    volumeLabel?: string;
+    accessMode?: 'free-pilot' | 'monthly-window' | 'early-vault' | 'archive-pack';
+    archivePriceCny?: number;
+    memberArchivePriceCny?: number;
     summary: string;
     directorNote?: string;
     cover: string;
   }) => {
     const state = loadState();
     const code = `SERIES-${String(state.bootstrap.works.length + 1).padStart(2, '0')}`;
+    const volumeId = payload.volumeId || new Date().toISOString().slice(0, 7);
+    const accessMode = payload.accessMode || 'monthly-window';
+    const volumeLabel = payload.volumeLabel || `${volumeId} 月度作品卷`;
     state.bootstrap.works.unshift({
       id: `${code.toLowerCase()}-${Date.now()}`,
       code,
       title: payload.title,
       enTitle: payload.enTitle || 'New Vertical Series',
       series: (payload.series as 'possession' | 'hypnosis' | 'disguise' | 'pipeline') || 'possession',
-      seriesLabel: '新发布竖屏系列',
+      seriesLabel: volumeLabel,
       category: payload.category,
       categoryLabel: '9:16 竖屏',
-      year: String(new Date().getFullYear()),
+      year: volumeId.slice(0, 4) || String(new Date().getFullYear()),
       duration: payload.duration,
       aspectRatio: payload.aspectRatio,
       minTier: payload.minTier,
+      volumeId,
+      volumeLabel,
+      accessMode,
+      archivePriceCny: payload.archivePriceCny ?? 49,
+      memberArchivePriceCny: payload.memberArchivePriceCny ?? 25,
       unlocked: true,
       cover: payload.cover,
       summary: payload.summary,

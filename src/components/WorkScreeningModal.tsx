@@ -20,6 +20,7 @@ interface WorkScreeningModalProps {
   user: CurrentUser | null;
   onClose: () => void;
   onJoinTier: (tierId: Exclude<TierId, 'free'>) => void;
+  onOpenRedeem: () => void;
   onNotify: (msg: string) => void;
 }
 
@@ -28,6 +29,7 @@ export function WorkScreeningModal({
   user,
   onClose,
   onJoinTier,
+  onOpenRedeem,
   onNotify,
 }: WorkScreeningModalProps) {
   const [isScreening, setIsScreening] = useState(false);
@@ -66,12 +68,26 @@ export function WorkScreeningModal({
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="font-mono-archive text-xs text-[var(--accent)]">{work.code}</span>
             <span className="text-sm font-medium text-[var(--text)]">{work.title}</span>
-            <span
-              className="hidden rounded-full border px-2.5 py-0.5 text-[11px] sm:inline-flex"
-              style={getTierBadgeStyle(work.minTier)}
-            >
-              {tierMeta.accessLabel}
-            </span>
+            {work.unlockedByVolume ? (
+              <span
+                className="hidden items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] sm:inline-flex"
+                style={{
+                  backgroundColor: 'var(--sage-soft)',
+                  color: 'var(--sage)',
+                  borderColor: 'color-mix(in srgb, var(--sage) 40%, transparent)',
+                }}
+              >
+                <CheckCircle2 className="h-3 w-3" />
+                <span>已凭月度解锁卡永久入库</span>
+              </span>
+            ) : (
+              <span
+                className="hidden rounded-full border px-2.5 py-0.5 text-[11px] sm:inline-flex"
+                style={getTierBadgeStyle(work.minTier)}
+              >
+                {work.accessMode === 'archive-pack' ? '往期月卷 · 解锁卡' : tierMeta.accessLabel}
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -212,26 +228,57 @@ export function WorkScreeningModal({
             <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
               <div className="inline-flex items-center gap-2 rounded-full border border-[#d9a45b]/45 bg-black/65 px-3.5 py-1.5 text-xs text-[#ebb973] backdrop-blur-md">
                 <KeyRound className="h-3.5 w-3.5" />
-                <span>此份档案面向「{tierMeta.name}」及以上同行者整体开放</span>
+                <span>
+                  {work.accessMode === 'archive-pack'
+                    ? `往期归档卷 · ${work.volumeLabel || work.volumeId}`
+                    : `本卷面向「${tierMeta.name}」及以上会员开放`}
+                </span>
               </div>
               <h4 className="mt-4 max-w-lg font-serif-editorial text-xl font-semibold text-[#f2ece1] sm:text-2xl">
-                不需要单独购买这一支视频
+                {work.accessMode === 'archive-pack'
+                  ? `使用月度解锁卡 / 活动赠卡永久入库`
+                  : work.accessMode === 'early-vault'
+                    ? '超前存稿放映室 · 大会员提前看 2 集 / 出品人看 4 集'
+                    : '当月订阅 ¥30 最划算 · 畅看本月 4 集完整正片'}
               </h4>
               <p className="mt-2.5 max-w-md text-xs leading-relaxed text-[#d9d0c1] sm:text-sm">
-                支持微信支付、支付宝与全球银行卡——成为「{tierMeta.name}」后即刻解锁全站导演剪辑版、分镜工作流、AI 实验产品与下集剧情反转投票权。
+                {work.accessMode === 'archive-pack'
+                  ? `本卷已过当月热更期，支持凭 12 位月度解锁卡（或促销活动赠卡）永久绑定账号：非会员原价 ¥${work.archivePriceCny ?? 49}，在籍会员享半价 ¥${work.memberArchivePriceCny ?? 25}！`
+                  : `当月追更订阅仅 ¥30（比往期单买更优惠），且无自动扣费；如手头已有本卷解锁卡或通行码，也可直接 1 秒激活。`}
               </p>
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onJoinTier(recommendedJoinTier);
-                }}
-                className="mt-5 inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-sm font-medium transition-transform hover:scale-[1.02] cursor-pointer"
-                style={{ backgroundColor: '#d9a45b', color: '#14110e' }}
-              >
-                <Flame className="h-4 w-4" />
-                <span>以「{tierMeta.name}」身份加入同行</span>
-              </button>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenRedeem();
+                  }}
+                  className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium transition-transform hover:scale-[1.02] cursor-pointer sm:text-sm"
+                  style={{ backgroundColor: '#d9a45b', color: '#14110e' }}
+                >
+                  <KeyRound className="h-4 w-4" />
+                  <span>
+                    {work.accessMode === 'archive-pack'
+                      ? '输入月度解锁卡 / 活动赠卡'
+                      : '已有通行码 / 解锁卡去激活'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onJoinTier(recommendedJoinTier);
+                  }}
+                  className="inline-flex items-center gap-2 rounded-full border border-[#ebb973]/60 bg-black/55 px-5 py-2.5 text-xs font-medium text-[#f2ece1] backdrop-blur-md transition-colors hover:bg-black/80 cursor-pointer sm:text-sm"
+                >
+                  <Flame className="h-4 w-4 text-[#ebb973]" />
+                  <span>
+                    {work.accessMode === 'archive-pack'
+                      ? '加入会员享半价补票'
+                      : `以「${tierMeta.name}」身份订阅`}
+                  </span>
+                </button>
+              </div>
             </div>
           )}
         </div>

@@ -68,26 +68,26 @@ const EXTRA_OFFERS: ExtraOffer[] = [
   },
   {
     id: 'season1-archive',
-    tag: '免续费 · 一次性买断',
-    title: '《附身 APP》第 1 季 27 集典藏码',
-    priceLabel: '¥118',
-    unitLabel: '/ 365 天有效通行码',
+    tag: '永久绑号 · 会员享 4.5 折',
+    title: '《附身 APP》第 1 季 27 集典藏卷',
+    priceLabel: '¥128',
+    unitLabel: '/ 永久解锁卡（在籍会员 ¥58）',
     summary:
-      '不想每月续费的新粉首选：一次性领一张 365 天典藏通行码，随时一口气刷完第 1 季全 27 集纯净高清完整版与合集包。',
+      '想补看早期完整合集的新粉首选：凭典藏解锁卡（VOL-S1）永久绑定账号，停订月卡也随时能看全 27 集纯净高清完整版。',
     highlights: [
-      '完整收录《附身 APP》EP.01–27 纯净无贴纸高清版（支持跨设备追看）',
-      '打包附赠第 1 季全角色定妆原画集 + 精彩 NG 脑洞废片集锦',
-      '小店自动发 12 位码，站内 1 秒核销，零自动续费顾虑',
+      '完整收录《附身 APP》EP.01–27 纯净无贴纸高清版（永久归档不过期）',
+      '打包附赠第 1 季全角色定妆原画集 + 分场提示词复盘笔记',
+      '开 ¥98 超前出品 90 天季卡可直接免费获赠本卷（或任选 2 张往期月卷卡）',
     ],
     guardrail:
-      '说明：典藏码专注第 1 季完结合集与设定集归档；如需同步追更当月 4 集新剧与提前看存稿库，可随时叠加月卡/季卡。',
-    ctaLabel: '去小店领典藏买断码',
+      '说明：往期典藏卷与月度解锁卡一经核销即永久写入你的云端账号；任意往期单月 4 集卷（如 2026-11）原价 ¥49，在籍会员半价 ¥25。',
+    ctaLabel: '查看典藏卡 / 去小店领取',
     icon: 'archive',
   },
   {
     id: 'creator-toolkit',
     tag: '创作者同款工具 · 独立买断',
-    title: 'AI 竖屏短剧工作流 + 多智能体剧本工具',
+    title: 'AI 短剧工作流 + 剧本管理器',
     priceLabel: '¥199',
     unitLabel: '/ 买断包（¥98 会员免费含）',
     summary:
@@ -169,21 +169,21 @@ export function PatronageSection({
           </div>
           <h2 className="mt-3 font-serif-editorial text-2xl font-semibold text-[var(--text)] sm:text-4xl">
             {isEn
-              ? '4 New Episodes Every Month — Fuel AI Compute, Unlock Full Cuts'
-              : '每月稳定 4 集完整正片 · 赞助算力回血，解锁全集与存稿抢先看'}
+              ? 'Subscribe Live for the Best Rate, or Collect Past Monthly Volumes'
+              : '当月订阅看新剧最划算 · 往期月卷会员半价 / 活动赠卡永久入库'}
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
             {isEn
-              ? 'Public channels stream highlight previews; get a 12-char Pass Code via WeChat Pay / Alipay shop and unlock full episodes here in 1 second.'
-              : '公域短视频放高能精剪试映；在微信 / 支付宝小店领一张 12 位通行码，回本站 1 秒解锁当月 4 集完整正片、往期全集与存稿抢先看——无自动扣费套路。'}
+              ? 'Active members get the current 4-episode monthly volume at the lowest rate + 50% off past archive volumes. Zero auto-billing — if a month goes on hiatus, nobody gets charged.'
+              : '作品按月归档、无自动扣费套路：当月订阅 ¥30 看当期 4 集最省钱（有事休刊绝不白扣钱）；错过月份支持用月度解锁卡或活动赠卡永久绑定账号。'}
           </p>
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-[11px]">
             {[
-              '每周固定 1 集 · 每月 4 集',
-              '微信 / 支付宝小店自动发码',
-              '12 位通行码 1 秒云端核销',
-              '季卡更省 · 无自动扣费',
+              '按月归档 · 当月订阅最优惠',
+              '有事休刊不扣费 · 无自动续费',
+              '往期月卷会员半价 / 活动赠卡',
+              '核销解锁卡永久绑号不过期',
             ].map(
               (m) => (
                 <span

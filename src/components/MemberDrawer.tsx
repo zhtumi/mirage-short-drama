@@ -473,7 +473,7 @@ export function MemberDrawer({
                     </button>
                   </div>
 
-                  {/* Quick 12-char Redeem Code Input */}
+                  {/* Quick 12-char Redeem Code / Monthly Volume Card Input */}
                   <form
                     onSubmit={handleQuickRedeem}
                     className="rounded-2xl border p-4"
@@ -481,14 +481,14 @@ export function MemberDrawer({
                   >
                     <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--text)]">
                       <KeyRound className="h-3.5 w-3.5 text-[var(--accent)]" />
-                      <span>输入 12 位通行码叠加有效期</span>
+                      <span>核销会员码 或 月度作品解锁卡 / 活动赠卡</span>
                     </div>
                     <div className="mt-2.5 flex gap-2">
                       <input
                         type="text"
                         value={quickCode}
                         onChange={(e) => setQuickCode(e.target.value.toUpperCase())}
-                        placeholder="如：APP-COMP-2026"
+                        placeholder="如：APP-COMP-XXXX 或 VOL-2611-XXXX"
                         className="flex-1 rounded-xl border px-3 py-2 font-mono-archive text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
                         style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-card)' }}
                       />
@@ -503,6 +503,43 @@ export function MemberDrawer({
                     </div>
                     {error && <div className="mt-2 text-[11px] text-red-400">{error}</div>}
                   </form>
+
+                  {/* Permanently Unlocked Monthly Volumes Shelf */}
+                  <div
+                    className="rounded-2xl border p-4"
+                    style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-subtle)' }}
+                  >
+                    <div className="flex items-center justify-between text-xs font-medium text-[var(--text)]">
+                      <span>已永久解锁的月度卷册 / 活动赠卡</span>
+                      <span className="font-mono-archive text-[11px] text-[var(--accent)]">
+                        {user.ownedVolumes?.length || 0} 卷
+                      </span>
+                    </div>
+                    {user.ownedVolumes && user.ownedVolumes.length > 0 ? (
+                      <div className="mt-2.5 flex flex-wrap gap-2">
+                        {user.ownedVolumes.map((v) => (
+                          <span
+                            key={v.volumeId}
+                            className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px]"
+                            style={{
+                              borderColor: 'color-mix(in srgb, var(--sage) 40%, transparent)',
+                              backgroundColor: 'var(--sage-soft)',
+                              color: 'var(--sage)',
+                            }}
+                          >
+                            <span className="font-mono-archive font-semibold uppercase">
+                              {v.volumeId}
+                            </span>
+                            <span>{v.volumeLabel}</span>
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
+                        暂未核销单独月度解锁卡。核销往期月卷卡或节日促销赠卡后将永久保存在这里，即使停订会员也不会过期。
+                      </p>
+                    )}
+                  </div>
 
                   {/* Edit Wall Name & Message */}
                   <div className="space-y-3 border-t pt-4" style={{ borderColor: 'var(--border)' }}>

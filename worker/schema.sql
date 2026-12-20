@@ -52,7 +52,10 @@ CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS redeem_codes (
   code TEXT PRIMARY KEY,
+  grant_type TEXT NOT NULL DEFAULT 'membership',
   tier_id TEXT NOT NULL,
+  volume_id TEXT,
+  volume_label TEXT,
   duration_days INTEGER NOT NULL DEFAULT 30,
   note TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'active',
@@ -60,6 +63,17 @@ CREATE TABLE IF NOT EXISTS redeem_codes (
   redeemed_by_user_id TEXT,
   redeemed_by_email TEXT,
   redeemed_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS user_volumes (
+  user_id TEXT NOT NULL,
+  volume_id TEXT NOT NULL,
+  volume_label TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'redeem-card',
+  code TEXT,
+  unlocked_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, volume_id),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS works (

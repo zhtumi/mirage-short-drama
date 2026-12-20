@@ -111,7 +111,10 @@ export function getDb() {
 
     CREATE TABLE IF NOT EXISTS redeem_codes (
       code TEXT PRIMARY KEY,
+      grant_type TEXT NOT NULL DEFAULT 'membership',
       tier_id TEXT NOT NULL,
+      volume_id TEXT,
+      volume_label TEXT,
       duration_days INTEGER NOT NULL DEFAULT 30,
       note TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL DEFAULT 'active',
@@ -119,6 +122,17 @@ export function getDb() {
       redeemed_by_user_id TEXT,
       redeemed_by_email TEXT,
       redeemed_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS user_volumes (
+      user_id TEXT NOT NULL,
+      volume_id TEXT NOT NULL,
+      volume_label TEXT NOT NULL DEFAULT '',
+      source TEXT NOT NULL DEFAULT 'redeem-card',
+      code TEXT,
+      unlocked_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, volume_id),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
     CREATE TABLE IF NOT EXISTS works (
@@ -540,36 +554,67 @@ export function grantMembershipTx(
   }
 }
 
-export function generateRedeemCodesTx(db, { tierId, durationDays = 30, count = 5, note = '' }) {
+export function generateRedeemCodesTx(
+  db,
+  { grantType = 'membership', tierId = 'companion', volumeId = null, volumeLabel = null, durationDays = 30, count = 5, note = '' },
+) {
   const safeCount = Math.min(50, Math.max(1, Number(count) || 1));
-  const safeDays = Math.min(3650, Math.max(1, Number(durationDays) || 30));
-  const prefixMap = {
-    lightkeeper: 'LITE',
-    companion: 'COMP',
-    coproducer: 'PROD',
-  };
-  const prefix = prefixMap[tierId] || 'PASS';
   const now = new Date().toISOString();
   const created = [];
 
   db.exec('BEGIN IMMEDIATE');
   try {
-    const stmt = db.prepare(
-      `INSERT INTO redeem_codes (code, tier_id, duration_days, note, status, created_at)
-       VALUES (?, ?, ?, ?, 'active', ?)`,
-    );
-    for (let i = 0; i < safeCount; i++) {
-      const rand = crypto.randomBytes(3).toString('hex').toUpperCase().slice(0, 5);
-      const code = `APP-${prefix}-${rand}`;
-      stmt.run(code, tierId, safeDays, String(note || '').trim() || `${prefix} ${safeDays}天通行码`, now);
-      created.push({
-        code,
-        tier_id: tierId,
-        duration_days: safeDays,
-        note: String(note || '').trim() || `${prefix} ${safeDays}天通行码`,
-        status: 'active',
-        created_at: now,
-      });
+    if (grantType === 'volume') {
+      const cleanVol = String(volumeId || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+      if (!cleanVol) throw new Error('请填写月份/卷册编号');
+      const vLabel = String(volumeLabel || '').trim() || `${cleanVol} 月度作品卷`;
+      const tag = cleanVol.replace(/^20/, '').replace(/-/g, '').toUpperCase().slice(0, 6) || 'VOL';
+      const stmt = db.prepare(
+        `INSERT INTO redeem_codes (code, grant_type, tier_id, volume_id, volume_label, duration_days, note, status, created_at)
+         VALUES (?, 'volume', 'volume', ?, ?, 0, ?, 'active', ?)`,
+      );
+      for (let i = 0; i < safeCount; i++) {
+        const rand = crypto.randomBytes(3).toString('hex').toUpperCase().slice(0, 5);
+        const code = `VOL-${tag}-${rand}`;
+        const cleanNote = String(note || '').trim() || `月度解锁卡 · ${vLabel}`;
+        stmt.run(code, cleanVol, vLabel, cleanNote, now);
+        created.push({
+          code,
+          grantType: 'volume',
+          tierId: 'volume',
+          volumeId: cleanVol,
+          volumeLabel: vLabel,
+          durationDays: 0,
+          note: cleanNote,
+          status: 'active',
+          createdAt: now,
+        });
+      }
+    } else {
+      const safeDays = Math.min(3650, Math.max(1, Number(durationDays) || 30));
+      const prefixMap = { lightkeeper: 'LITE', companion: 'COMP', coproducer: 'PROD' };
+      const prefix = prefixMap[tierId] || 'PASS';
+      const stmt = db.prepare(
+        `INSERT INTO redeem_codes (code, grant_type, tier_id, volume_id, volume_label, duration_days, note, status, created_at)
+         VALUES (?, 'membership', ?, NULL, NULL, ?, ?, 'active', ?)`,
+      );
+      for (let i = 0; i < safeCount; i++) {
+        const rand = crypto.randomBytes(3).toString('hex').toUpperCase().slice(0, 5);
+        const code = `APP-${prefix}-${rand}`;
+        const cleanNote = String(note || '').trim() || `${prefix} ${safeDays}天通行码`;
+        stmt.run(code, tierId, safeDays, cleanNote, now);
+        created.push({
+          code,
+          grantType: 'membership',
+          tierId,
+          volumeId: null,
+          volumeLabel: null,
+          durationDays: safeDays,
+          note: cleanNote,
+          status: 'active',
+          createdAt: now,
+        });
+      }
     }
     db.exec('COMMIT');
     return created;
@@ -582,15 +627,61 @@ export function generateRedeemCodesTx(db, { tierId, durationDays = 30, count = 5
 export function redeemCodeTx(db, { code, userId, email, name }) {
   const cleanCode = String(code || '').trim().toUpperCase();
   if (!cleanCode) {
-    throw new Error('请输入 12 位同行通行码');
+    throw new Error('请输入 12 位通行码或月度解锁卡');
   }
 
   const row = db.prepare('SELECT * FROM redeem_codes WHERE code = ?').get(cleanCode);
   if (!row) {
-    throw new Error('通行码不存在，请核对拼写（可试 APP-COMP-2026）');
+    throw new Error('通行码或月度解锁卡不存在，请核对拼写');
   }
   if (row.status !== 'active') {
-    throw new Error('该通行码已被兑换或已作废');
+    throw new Error('该通行码/解锁卡已被兑换或已作废');
+  }
+
+  const now = new Date().toISOString();
+  if (row.grant_type === 'volume' || row.volume_id) {
+    let targetUser = userId ? db.prepare('SELECT * FROM users WHERE id = ?').get(userId) : null;
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!targetUser && cleanEmail) {
+      targetUser = db.prepare('SELECT * FROM users WHERE email = ?').get(cleanEmail);
+    }
+    if (!targetUser) {
+      if (!cleanEmail || !cleanEmail.includes('@')) {
+        throw new Error('请填写绑定邮箱（或先注册登录账号）后再核销');
+      }
+      const newId = `u-${crypto.randomBytes(5).toString('hex')}`;
+      const cleanName = String(name || '').trim() || cleanEmail.split('@')[0];
+      db.prepare(
+        `INSERT INTO users (id, email, name, password_hash, tier, billing_cycle, member_no, expires_at, joined_at, patron_message, role, created_at)
+         VALUES (?, ?, ?, ?, 'free', 'monthly', NULL, NULL, ?, '', 'member', ?)`,
+      ).run(newId, cleanEmail, cleanName, hashPassword(crypto.randomBytes(12).toString('hex')), now.slice(0, 10), now);
+      targetUser = db.prepare('SELECT * FROM users WHERE id = ?').get(newId);
+    }
+    const volLabel = row.volume_label || `${row.volume_id} 月度作品卷`;
+    const orderId = `VOL-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    db.prepare(
+      `INSERT INTO user_volumes (user_id, volume_id, volume_label, source, code, unlocked_at)
+       VALUES (?, ?, ?, 'unlock-card', ?, ?)
+       ON CONFLICT(user_id, volume_id) DO UPDATE SET volume_label = excluded.volume_label, unlocked_at = excluded.unlocked_at`,
+    ).run(targetUser.id, row.volume_id, volLabel, cleanCode, now);
+    db.prepare(
+      `INSERT INTO orders (id, external_id, user_id, email, provider, payment_method, tier_id, billing_cycle, duration_days, amount_cny, currency, status, label, created_at)
+       VALUES (?, ?, ?, ?, 'unlock-card', '月度解锁卡', 'volume', 'permanent', 0, 0, 'CNY', 'confirmed', ?, ?)`,
+    ).run(orderId, `REDEEM-${cleanCode}`, targetUser.id, targetUser.email, `永久解锁 · ${volLabel} (${cleanCode})`, now);
+    db.prepare(
+      `UPDATE redeem_codes SET status = 'redeemed', redeemed_by_user_id = ?, redeemed_by_email = ?, redeemed_at = ? WHERE code = ?`,
+    ).run(targetUser.id, targetUser.email, now, cleanCode);
+    return {
+      orderId,
+      code: cleanCode,
+      grantType: 'volume',
+      tierId: 'lightkeeper',
+      volumeId: row.volume_id,
+      volumeLabel: volLabel,
+      durationDays: 0,
+      expiresAt: null,
+      user: targetUser,
+    };
   }
 
   const result = grantMembershipTx(db, {
@@ -598,7 +689,7 @@ export function redeemCodeTx(db, { code, userId, email, name }) {
     email,
     name,
     tierId: row.tier_id,
-    billingCycle: row.duration_days >= 300 ? 'yearly' : 'monthly',
+    billingCycle: row.duration_days >= 300 ? 'yearly' : row.duration_days >= 80 ? 'quarterly' : 'monthly',
     durationDays: row.duration_days,
     amountCny: 0,
     currency: 'CNY',
@@ -612,7 +703,13 @@ export function redeemCodeTx(db, { code, userId, email, name }) {
     `UPDATE redeem_codes
      SET status = 'redeemed', redeemed_by_user_id = ?, redeemed_by_email = ?, redeemed_at = ?
      WHERE code = ?`,
-  ).run(result.user.id, result.user.email, new Date().toISOString(), cleanCode);
+  ).run(result.user.id, result.user.email, now, cleanCode);
 
-  return { ...result, code: cleanCode, durationDays: row.duration_days, tierId: row.tier_id };
+  return {
+    ...result,
+    code: cleanCode,
+    grantType: 'membership',
+    durationDays: row.duration_days,
+    tierId: row.tier_id,
+  };
 }

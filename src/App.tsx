@@ -224,6 +224,7 @@ export default function App() {
         user={data.user}
         onClose={() => setSelectedWorkId(null)}
         onJoinTier={(tierId) => openJoinTier(tierId, 'monthly')}
+        onOpenRedeem={openRedeemModal}
         onNotify={notify}
       />
 
@@ -249,7 +250,11 @@ export default function App() {
         onRedeemCode={async (payload) => {
           const res = await api.redeemCode(payload);
           setData(res.bootstrap);
-          notify(`通行码 ${res.receipt.code} 核销成功，有效期已自动叠加！`);
+          notify(
+            res.receipt.grantType === 'volume'
+              ? `月度解锁卡 ${res.receipt.code} 已核销，「${res.receipt.volumeLabel || res.receipt.volumeId}」已永久入库！`
+              : `通行码 ${res.receipt.code} 核销成功，有效期已自动叠加！`,
+          );
           return res.receipt;
         }}
         onOpenMemberCard={() => setMemberOpen(true)}
@@ -285,7 +290,11 @@ export default function App() {
         onRedeemCode={async (code) => {
           const res = await api.redeemCode({ code });
           setData(res.bootstrap);
-          notify(`通行码 ${res.receipt.code} 核销成功（+${res.receipt.durationDays}天）`);
+          notify(
+            res.receipt.grantType === 'volume'
+              ? `月度解锁卡 ${res.receipt.code} 核销成功，已永久入库！`
+              : `通行码 ${res.receipt.code} 核销成功（+${res.receipt.durationDays}天）`,
+          );
         }}
         onSwitchDemoPersona={async (tier) => {
           const next = await api.switchDemoPersona(tier);
@@ -313,6 +322,7 @@ export default function App() {
       <CreatorStudioModal
         open={adminOpen}
         site={data.site}
+        works={data.works}
         paymentConfig={data.paymentConfig}
         adminPinRequired={adminPinRequired}
         adminUnlocked={adminUnlocked}

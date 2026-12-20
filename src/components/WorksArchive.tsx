@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowUpRight, Film, KeyRound, Play, Sparkles } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, CheckCircle2, Film, KeyRound, Play, Sparkles } from 'lucide-react';
 import type { ArchiveWork, Lang } from '../types/site';
 import { TIER_META, getTierBadgeStyle } from '../lib/tiers';
 
@@ -9,20 +9,24 @@ interface WorksArchiveProps {
   onSelectWork: (work: ArchiveWork) => void;
 }
 
-const SERIES_FILTERS = [
-  { id: 'all', zh: '全部系列', en: 'All Series' },
-  { id: 'possession', zh: '附身 APP 连载', en: 'Possession App' },
-  { id: 'disguise', zh: '变身相机', en: 'Morph Camera' },
-  { id: 'hypnosis', zh: '现实改变与邪记', en: 'Reality Note' },
-  { id: 'pipeline', zh: '未公开与幕后', en: 'Outtakes' },
+const VOLUME_FILTERS = [
+  { id: 'all', zh: '全部月卷', en: 'All Volumes' },
+  { id: 'monthly-window', zh: '当月热更', en: 'Active Month' },
+  { id: 'early-vault', zh: '超前存稿', en: 'Early Vault' },
+  { id: 'archive-pack', zh: '往期月卷 & 典藏', en: 'Past Archives' },
+  { id: 'free-pilot', zh: '免费试看', en: 'Free Pilot' },
 ] as const;
 
 export function WorksArchive({ works, lang, onSelectWork }: WorksArchiveProps) {
-  const [activeFilter, setActiveFilter] = useState<(typeof SERIES_FILTERS)[number]['id']>('all');
+  const [activeFilter, setActiveFilter] = useState<(typeof VOLUME_FILTERS)[number]['id']>('all');
   const isEn = lang === 'en';
 
   const filtered =
-    activeFilter === 'all' ? works : works.filter((w) => w.series === activeFilter);
+    activeFilter === 'all'
+      ? works
+      : activeFilter === 'archive-pack'
+        ? works.filter((w) => w.accessMode === 'archive-pack' || w.volumeId === 's1-classic')
+        : works.filter((w) => w.accessMode === activeFilter);
 
   return (
     <section id="works" className="py-16 sm:py-24">
@@ -30,20 +34,20 @@ export function WorksArchive({ works, lang, onSelectWork }: WorksArchiveProps) {
         <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="font-mono-archive text-xs tracking-[0.22em] text-[var(--accent)] uppercase">
-              02 · 9:16 VERTICAL SHORT DRAMA ARCHIVE
+              02 · MONTHLY VOLUMES & ARCHIVE VAULT
             </div>
             <h2 className="mt-2.5 font-serif-editorial text-2xl font-semibold text-[var(--text)] sm:text-3xl">
-              {isEn ? 'Original AI Vertical Short Dramas' : '9:16 竖屏脑洞短剧放映室'}
+              {isEn ? 'Monthly 9:16 AI Short Drama Volumes' : '按月归档 · 9:16 竖屏脑洞放映室'}
             </h2>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-[var(--text-secondary)]">
               {isEn
-                ? '100% original SFW vertical AI short dramas (4 new episodes/mo). Public clips stream on social feeds; members unlock full masters and early-access vault episodes.'
-                : '全站 100% 原创成年 SFW 竖屏爽剧，固定每月稳定更新 4 集（每周 1 集）。公域看精剪试映、站内免费试看首集；会员一键解锁全集完整版与存稿抢先看。'}
+                ? 'Organized by monthly 4-episode volumes. Subscribe live for the lowest price, or permanently unlock past months via Volume Unlock Cards & promo gift cards.'
+                : '作品按「月度卷（每月 4 集）」清晰归档：当月订阅最划算，有事休刊绝不白扣费；错过的往期月卷支持会员半价补票或凭活动赠卡永久绑定账号。'}
             </p>
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {SERIES_FILTERS.map((f) => {
+            {VOLUME_FILTERS.map((f) => {
               const active = activeFilter === f.id;
               return (
                 <button
@@ -94,27 +98,36 @@ export function WorksArchive({ works, lang, onSelectWork }: WorksArchiveProps) {
 
                   {/* Top markers */}
                   <div className="absolute inset-x-3 top-3 flex items-center justify-between gap-1.5">
-                    <span className="shrink-0 whitespace-nowrap rounded-full bg-black/65 px-2.5 py-1 font-mono-archive text-[10px] text-[#f2ece1] backdrop-blur-md">
-                      {work.aspectRatio}
+                    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-black/65 px-2.5 py-1 font-mono-archive text-[10px] text-[#f2ece1] backdrop-blur-md">
+                      <CalendarDays className="h-2.5 w-2.5 text-[#ebb973]" />
+                      <span>{work.volumeId ? work.volumeId.toUpperCase() : work.aspectRatio}</span>
                     </span>
 
                     <span
                       className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[10px] font-medium backdrop-blur-md"
                       style={
-                        work.unlocked
+                        work.unlockedByVolume
                           ? {
-                              backgroundColor: 'rgba(18, 16, 14, 0.78)',
-                              color: work.minTier === 'free' ? '#9fd1ae' : '#ebb973',
-                              borderColor: 'rgba(242, 236, 225, 0.22)',
+                              backgroundColor: 'rgba(18, 30, 22, 0.85)',
+                              color: '#9fd1ae',
+                              borderColor: 'rgba(134, 184, 146, 0.45)',
                             }
-                          : {
-                              backgroundColor: 'rgba(18, 16, 14, 0.82)',
-                              color: '#e5ddd0',
-                              borderColor: 'rgba(217, 164, 91, 0.45)',
-                            }
+                          : work.unlocked
+                            ? {
+                                backgroundColor: 'rgba(18, 16, 14, 0.78)',
+                                color: work.minTier === 'free' ? '#9fd1ae' : '#ebb973',
+                                borderColor: 'rgba(242, 236, 225, 0.22)',
+                              }
+                            : {
+                                backgroundColor: 'rgba(18, 16, 14, 0.82)',
+                                color: '#e5ddd0',
+                                borderColor: 'rgba(217, 164, 91, 0.45)',
+                              }
                       }
                     >
-                      {work.minTier === 'free' ? (
+                      {work.unlockedByVolume ? (
+                        <CheckCircle2 className="h-2.5 w-2.5" />
+                      ) : work.minTier === 'free' ? (
                         <Play className="h-2.5 w-2.5 fill-current" />
                       ) : work.unlocked ? (
                         <Sparkles className="h-2.5 w-2.5" />
@@ -122,11 +135,17 @@ export function WorksArchive({ works, lang, onSelectWork }: WorksArchiveProps) {
                         <KeyRound className="h-2.5 w-2.5 text-[#d9a45b]" />
                       )}
                       <span>
-                        {work.minTier === 'free'
-                          ? '公开可看'
-                          : work.unlocked
-                            ? `${tierMeta.name}已解锁`
-                            : `${tierMeta.name}完整版`}
+                        {work.unlockedByVolume
+                          ? '已永久解锁'
+                          : work.minTier === 'free'
+                            ? '首集免费试看'
+                            : work.unlocked
+                              ? '当期会员畅看'
+                              : work.accessMode === 'archive-pack'
+                                ? '往期月卷 · 解锁卡'
+                                : work.accessMode === 'early-vault'
+                                  ? '大会员/出品抢先'
+                                  : `${tierMeta.name}完整版`}
                       </span>
                     </span>
                   </div>
@@ -167,7 +186,17 @@ export function WorksArchive({ works, lang, onSelectWork }: WorksArchiveProps) {
                   >
                     <span className="flex items-center gap-1.5 text-[var(--text-secondary)]">
                       <Film className="h-3.5 w-3.5 text-[var(--accent)]" />
-                      <span>{work.unlocked ? '进入选集放映' : '预览与解锁'}</span>
+                      <span>
+                        {work.unlockedByVolume
+                          ? '永久绑号 · 随时回看'
+                          : work.accessMode === 'archive-pack' && work.archivePriceCny
+                            ? `原价 ¥${work.archivePriceCny} · 会员 ¥${work.memberArchivePriceCny ?? Math.round(work.archivePriceCny / 2)}`
+                            : work.unlocked
+                              ? '进入选集放映'
+                              : work.accessMode === 'early-vault'
+                                ? '¥68提前2集 · ¥98看4集'
+                                : '当月 ¥30 畅看最划算'}
+                      </span>
                     </span>
                     <ArrowUpRight className="h-3.5 w-3.5 text-[var(--accent)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </div>

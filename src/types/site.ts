@@ -106,6 +106,8 @@ export interface WorkDownload {
   routeLabel?: string;
 }
 
+export type WorkAccessMode = 'free-pilot' | 'monthly-window' | 'early-vault' | 'archive-pack';
+
 export interface ArchiveWork {
   id: string;
   code: string;
@@ -119,7 +121,14 @@ export interface ArchiveWork {
   duration: string;
   aspectRatio: string;
   minTier: TierId;
+  volumeId?: string;
+  volumeLabel?: string;
+  accessMode?: WorkAccessMode;
+  archivePriceCny?: number;
+  memberArchivePriceCny?: number;
   unlocked: boolean;
+  unlockedByVolume?: boolean;
+  unlockedReason?: 'free' | 'volume-owned' | 'subscription' | 'locked';
   cover: string;
   summary: string;
   directorNote: string;
@@ -234,6 +243,13 @@ export interface ActiveSession {
   isCurrent: boolean;
 }
 
+export interface OwnedVolume {
+  volumeId: string;
+  volumeLabel: string;
+  source: string;
+  unlockedAt: string;
+}
+
 export interface CurrentUser {
   id: string;
   name: string;
@@ -247,6 +263,7 @@ export interface CurrentUser {
   patronMessage: string;
   history: MemberHistoryItem[];
   sessions: ActiveSession[];
+  ownedVolumes?: OwnedVolume[];
 }
 
 export interface SiteSecurity {
@@ -271,7 +288,10 @@ export interface BootstrapPayload {
 
 export interface AdminRedeemCode {
   code: string;
-  tierId: Exclude<TierId, 'free'>;
+  grantType?: 'membership' | 'volume';
+  tierId: Exclude<TierId, 'free'> | 'volume';
+  volumeId?: string | null;
+  volumeLabel?: string | null;
   durationDays: number;
   note: string;
   status: 'active' | 'redeemed' | 'revoked';

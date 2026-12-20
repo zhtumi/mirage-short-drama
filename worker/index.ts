@@ -303,10 +303,19 @@ async function ensureSeeded(db: D1Database): Promise<void> {
     stmts.push(
       db
         .prepare(
-          `INSERT OR IGNORE INTO redeem_codes (code, tier_id, duration_days, note, status, created_at)
-           VALUES (?, ?, ?, ?, 'active', ?)`,
-        )
-        .bind(rc.code, rc.tierId, rc.durationDays, rc.note, now),
+          `INSERT OR IGNORE INTO redeem_codes (code, grant_type, tier_id, volume_id, volume_label, duration_days, note, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?)`,
+    )
+    .bind(
+      rc.code,
+      rc.grantType || 'membership',
+      rc.tierId || 'companion',
+      rc.volumeId || null,
+      rc.volumeLabel || null,
+      rc.durationDays ?? 30,
+      rc.note,
+      now,
+    ),
     );
   }
 
@@ -537,7 +546,7 @@ async function buildBootstrapPayload(
 
   const effectiveTier = resolveEffectiveTier(user);
 
-  const [worksRows, prodRows, postRows, commentsRows, voteRows, patronsRows, coffeesRows, usersStatsRows, coffeeAgg, orderAgg] =
+  const [worksRows, prodRows, postRows, commentsRows, voteRows, patronsRows, coffeesRows, usersStatsRows, coffeeAgg, orderAgg, ownedVolRows] =
     await Promise.all([
       db.prepare('SELECT data_json FROM works ORDER BY sort_order ASC, created_at DESC').all<{ data_json: string }>(),
       db.prepare('SELECT data_json FROM ai_products ORDER BY sort_order ASC, created_at DESC').all<{ data_json: string }>(),
@@ -553,7 +562,18 @@ async function buildBootstrapPayload(
       db.prepare('SELECT id, tier, expires_at FROM users').all<{ id: string; tier: string; expires_at: string | null }>(),
       db.prepare('SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS total FROM coffees').first<{ cnt: number; total: number }>(),
       db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount_cny), 0) AS total FROM orders WHERE status = 'confirmed'").first<{ cnt: number; total: number }>(),
+      user
+        ? db
+            .prepare(
+              `SELECT volume_id AS volumeId, volume_label AS volumeLabel, source, unlocked_at AS unlockedAt
+               FROM user_volumes WHERE user_id = ? ORDER BY unlocked_at DESC`,
+            )
+            .bind(user.id)
+            .all<{ volumeId: string; volumeLabel: string; source: string; unlockedAt: string }>()
+        : Promise.resolve({ results: [] as Array<{ volumeId: string; volumeLabel: string; source: string; unlockedAt: string }> }),
     ]);
+
+  const ownedVolumeSet = new Set(ownedVolRows.results.map((v) => v.volumeId));
 
   const tierMap = Object.fromEntries((tiers || []).map((t: any) => [t.id, t]));
   let extraMonthly = 0;
@@ -577,15 +597,34 @@ async function buildBootstrapPayload(
 
   const works = worksRows.results.map((r) => {
     const w = JSON.parse(r.data_json);
-    const unlocked = hasAccess(effectiveTier, w.minTier);
+    const ownsVolume = Boolean(w.volumeId && ownedVolumeSet.has(w.volumeId));
+    let unlocked = false;
+    let unlockedReason: 'free' | 'volume-owned' | 'subscription' | 'locked' = 'locked';
+    if (w.minTier === 'free') {
+      unlocked = true;
+      unlockedReason = ownsVolume ? 'volume-owned' : 'free';
+    } else if (ownsVolume) {
+      unlocked = true;
+      unlockedReason = 'volume-owned';
+    } else if (w.accessMode === 'archive-pack') {
+      unlocked = false;
+      unlockedReason = 'locked';
+    } else if (hasAccess(effectiveTier, w.minTier)) {
+      unlocked = true;
+      unlockedReason = 'subscription';
+    }
     return {
       ...w,
       unlocked,
+      unlockedByVolume: ownsVolume,
+      unlockedReason,
       patronBonus: {
         note: w.patronBonus.note,
         downloads: (w.patronBonus.downloads || []).map((d: any) => ({
           ...d,
-          unlocked: hasAccess(effectiveTier, d.minTier),
+          unlocked:
+            ownsVolume ||
+            (w.accessMode !== 'archive-pack' && hasAccess(effectiveTier, d.minTier)),
         })),
       },
     };
@@ -670,6 +709,7 @@ async function buildBootstrapPayload(
         lastSeenAt: s.lastSeenAt,
         isCurrent: s.token === currentToken,
       })),
+      ownedVolumes: ownedVolRows.results,
     };
   }
 
@@ -1017,29 +1057,38 @@ export default {
       if (pathname === '/api/membership/redeem' && method === 'POST') {
         const body = await readJsonBody(request);
         const cleanCode = String(body.code || '').trim().toUpperCase();
-        if (!cleanCode) return json({ error: '请输入 12 位同行通行码' }, 400);
+        if (!cleanCode) return json({ error: '请输入 12 位通行码或月度解锁卡' }, 400);
 
         const codeRow = await db
           .prepare('SELECT * FROM redeem_codes WHERE code = ?')
           .bind(cleanCode)
-          .first<{ code: string; tier_id: string; duration_days: number; status: string }>();
+          .first<{
+            code: string;
+            grant_type?: string;
+            tier_id: string;
+            volume_id?: string | null;
+            volume_label?: string | null;
+            duration_days: number;
+            note?: string;
+            status: string;
+          }>();
         if (!codeRow) {
           return json(
             {
               error: adminPinRequired
-                ? '通行码不存在，请核对 12 位拼写是否正确'
-                : '通行码不存在，请核对拼写（可试 APP-COMP-2026）',
+                ? '通行码/解锁卡不存在，请核对拼写是否正确'
+                : '通行码不存在，请核对拼写（可试 APP-COMP-2026 或 VOL-2611-DEMO）',
             },
             400,
           );
         }
-        if (codeRow.status !== 'active') return json({ error: '该通行码已被核销或已作废' }, 400);
+        if (codeRow.status !== 'active') return json({ error: '该通行码/解锁卡已被核销或已作废' }, 400);
 
         const token = getToken(request);
         const currentUser = await getCurrentUser(db, request);
         const cleanEmail = String(currentUser?.email || body.email || '').trim().toLowerCase();
         if (!currentUser && (!cleanEmail || !cleanEmail.includes('@'))) {
-          return json({ error: '请填写绑定邮箱（或先注册登录账号）后再核销通行码' }, 400);
+          return json({ error: '请填写绑定邮箱（或先注册登录账号）后再核销' }, 400);
         }
 
         // Atomic compare-and-swap on D1 prevents double-redemption under concurrent requests
@@ -1054,6 +1103,80 @@ export default {
           .run();
         if (!lockRes.meta?.changes || lockRes.meta.changes < 1) {
           return json({ error: '该通行码刚刚已被使用，请勿重复提交' }, 409);
+        }
+
+        const grantType = codeRow.grant_type === 'volume' || codeRow.volume_id ? 'volume' : 'membership';
+
+        if (grantType === 'volume' && codeRow.volume_id) {
+          let targetUser: UserRow | null = currentUser;
+          if (!targetUser) {
+            targetUser = await db
+              .prepare('SELECT * FROM users WHERE email = ?')
+              .bind(cleanEmail)
+              .first<UserRow>();
+          }
+          if (!targetUser) {
+            const newId = `u-${randomHex(5)}`;
+            const cleanName = String(body.name || '').trim() || cleanEmail.split('@')[0];
+            const randHash = await hashPassword(randomHex(12));
+            await db
+              .prepare(
+                `INSERT INTO users (id, email, name, password_hash, tier, billing_cycle, member_no, expires_at, joined_at, patron_message, role, created_at)
+                 VALUES (?, ?, ?, ?, 'free', 'monthly', NULL, NULL, ?, '', 'member', ?)`,
+              )
+              .bind(newId, cleanEmail, cleanName, randHash, now.slice(0, 10), now)
+              .run();
+            targetUser = (await db.prepare('SELECT * FROM users WHERE id = ?').bind(newId).first<UserRow>())!;
+          }
+
+          const volLabel = codeRow.volume_label || `${codeRow.volume_id} 月度作品卷`;
+          const orderId = `VOL-${Date.now().toString(36).toUpperCase()}-${randomHex(2).toUpperCase()}`;
+
+          await db.batch([
+            db
+              .prepare(
+                `INSERT INTO user_volumes (user_id, volume_id, volume_label, source, code, unlocked_at)
+                 VALUES (?, ?, ?, 'unlock-card', ?, ?)
+                 ON CONFLICT(user_id, volume_id) DO UPDATE SET volume_label = excluded.volume_label, unlocked_at = excluded.unlocked_at`,
+              )
+              .bind(targetUser.id, codeRow.volume_id, volLabel, cleanCode, now),
+            db
+              .prepare(
+                `INSERT INTO orders (id, external_id, user_id, email, provider, payment_method, tier_id, billing_cycle, duration_days, amount_cny, currency, status, label, created_at)
+                 VALUES (?, ?, ?, ?, 'unlock-card', '月度解锁卡', 'volume', 'permanent', 0, 0, 'CNY', 'confirmed', ?, ?)`,
+              )
+              .bind(orderId, `REDEEM-${cleanCode}`, targetUser.id, targetUser.email, `永久解锁 · ${volLabel} (${cleanCode})`, now),
+            db
+              .prepare('UPDATE redeem_codes SET redeemed_by_user_id = ? WHERE code = ?')
+              .bind(targetUser.id, cleanCode),
+          ]);
+
+          let activeToken = token;
+          if (!activeToken || !currentUser || currentUser.id !== targetUser.id) {
+            const s = await createSessionWithDeviceLimit(
+              db,
+              targetUser.id,
+              request.headers.get('user-agent') || '',
+              maxDevices,
+            );
+            activeToken = s.token;
+          }
+
+          return json({
+            ok: true,
+            token: activeToken,
+            receipt: {
+              orderId,
+              code: cleanCode,
+              grantType: 'volume',
+              tierId: 'lightkeeper',
+              volumeId: codeRow.volume_id,
+              volumeLabel: volLabel,
+              durationDays: 0,
+              expiresAt: null,
+            },
+            bootstrap: await buildBootstrapPayload(db, targetUser, activeToken, maxDevices, adminPinRequired),
+          });
         }
 
         const result = await grantMembershipD1(db, {
@@ -1097,6 +1220,7 @@ export default {
           receipt: {
             orderId: result.orderId,
             code: cleanCode,
+            grantType: 'membership',
             tierId: codeRow.tier_id,
             durationDays: codeRow.duration_days,
             expiresAt: result.expiresAt,
@@ -1261,7 +1385,7 @@ export default {
           const [codesRes, ordersRes] = await Promise.all([
             db
               .prepare(
-                `SELECT code, tier_id AS tierId, duration_days AS durationDays, note, status, created_at AS createdAt, redeemed_by_email AS redeemedByEmail, redeemed_at AS redeemedAt
+                `SELECT code, COALESCE(grant_type, 'membership') AS grantType, tier_id AS tierId, volume_id AS volumeId, volume_label AS volumeLabel, duration_days AS durationDays, note, status, created_at AS createdAt, redeemed_by_email AS redeemedByEmail, redeemed_at AS redeemedAt
                  FROM redeem_codes ORDER BY created_at DESC LIMIT 80`,
               )
               .all(),
@@ -1315,15 +1439,51 @@ export default {
 
         if (pathname === '/api/admin/codes/generate' && method === 'POST') {
           const body = await readJsonBody(request);
+          const grantType = body.grantType === 'volume' ? 'volume' : 'membership';
+          const safeCount = Math.min(50, Math.max(1, Number(body.count) || 5));
+          const now = new Date().toISOString();
+
+          if (grantType === 'volume') {
+            const rawVolId = String(body.volumeId || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+            if (!rawVolId) return json({ error: '请填写要解锁的月份/卷册编号（如 2026-11 或 s1-classic）' }, 400);
+            const volLabel = String(body.volumeLabel || '').trim() || `${rawVolId} 月度作品卷`;
+            const note = String(body.note || '').trim() || `月度解锁卡 · ${volLabel}`;
+            const tag = rawVolId.replace(/^20/, '').replace(/-/g, '').toUpperCase().slice(0, 6) || 'VOL';
+            const created: any[] = [];
+            const stmts: D1PreparedStatement[] = [];
+            for (let i = 0; i < safeCount; i++) {
+              const code = `VOL-${tag}-${randomHex(3).toUpperCase().slice(0, 5)}`;
+              stmts.push(
+                db
+                  .prepare(
+                    `INSERT INTO redeem_codes (code, grant_type, tier_id, volume_id, volume_label, duration_days, note, status, created_at)
+                     VALUES (?, 'volume', 'volume', ?, ?, 0, ?, 'active', ?)`,
+                  )
+                  .bind(code, rawVolId, volLabel, note, now),
+              );
+              created.push({
+                code,
+                grantType: 'volume',
+                tierId: 'volume',
+                volumeId: rawVolId,
+                volumeLabel: volLabel,
+                durationDays: 0,
+                note,
+                status: 'active',
+                createdAt: now,
+              });
+            }
+            await db.batch(stmts);
+            return json({ ok: true, created });
+          }
+
           const tierId = String(body.tierId || 'companion');
           if (!['lightkeeper', 'companion', 'coproducer'].includes(tierId)) {
             return json({ error: '无效的会员等级' }, 400);
           }
-          const safeCount = Math.min(50, Math.max(1, Number(body.count) || 5));
           const safeDays = Math.min(3650, Math.max(1, Number(body.durationDays) || 30));
           const prefixMap: Record<string, string> = { lightkeeper: 'LITE', companion: 'COMP', coproducer: 'PROD' };
           const prefix = prefixMap[tierId];
-          const now = new Date().toISOString();
           const note = String(body.note || '').trim() || `${prefix} ${safeDays}天通行码`;
 
           const created: any[] = [];
@@ -1333,12 +1493,22 @@ export default {
             stmts.push(
               db
                 .prepare(
-                  `INSERT INTO redeem_codes (code, tier_id, duration_days, note, status, created_at)
-                   VALUES (?, ?, ?, ?, 'active', ?)`,
+                  `INSERT INTO redeem_codes (code, grant_type, tier_id, volume_id, volume_label, duration_days, note, status, created_at)
+                   VALUES (?, 'membership', ?, NULL, NULL, ?, ?, 'active', ?)`,
                 )
                 .bind(code, tierId, safeDays, note, now),
             );
-            created.push({ code, tierId, durationDays: safeDays, note, status: 'active', createdAt: now });
+            created.push({
+              code,
+              grantType: 'membership',
+              tierId,
+              volumeId: null,
+              volumeLabel: null,
+              durationDays: safeDays,
+              note,
+              status: 'active',
+              createdAt: now,
+            });
           }
           await db.batch(stmts);
           return json({ ok: true, created });
@@ -1392,19 +1562,37 @@ export default {
           const code = `SERIES-${String(cnt + 1).padStart(2, '0')}`;
           const id = `${code.toLowerCase()}-${Date.now().toString(36)}`;
           const now = new Date().toISOString();
+          const volumeId = String(body.volumeId || now.slice(0, 7)).trim().toLowerCase();
+          const accessMode = ['free-pilot', 'monthly-window', 'early-vault', 'archive-pack'].includes(body.accessMode)
+            ? body.accessMode
+            : 'monthly-window';
+          const volumeLabel =
+            String(body.volumeLabel || '').trim() ||
+            (accessMode === 'archive-pack'
+              ? `${volumeId} 往期月卷`
+              : accessMode === 'early-vault'
+                ? `${volumeId} 超前存稿卷`
+                : `${volumeId} 当月热更卷`);
+          const archivePriceCny = Number(body.archivePriceCny || 49);
+          const memberArchivePriceCny = Number(body.memberArchivePriceCny || 25);
           const work = {
             id,
             code,
             title: cleanTitle,
             enTitle: String(body.enTitle || '').trim() || 'New Vertical Series',
             series: body.series || 'possession',
-            seriesLabel: '新发布竖屏系列',
+            seriesLabel: volumeLabel,
             category: body.category || 'film',
             categoryLabel: '9:16 竖屏连载',
-            year: String(new Date().getFullYear()),
-            duration: String(body.duration || '08:00').trim(),
+            year: volumeId.slice(0, 4) || String(new Date().getFullYear()),
+            duration: String(body.duration || '4 集完整版').trim(),
             aspectRatio: String(body.aspectRatio || '9:16 竖屏').trim(),
-            minTier: ['free', 'lightkeeper', 'companion', 'coproducer'].includes(body.minTier) ? body.minTier : 'free',
+            minTier: ['free', 'lightkeeper', 'companion', 'coproducer'].includes(body.minTier) ? body.minTier : 'lightkeeper',
+            volumeId,
+            volumeLabel,
+            accessMode,
+            archivePriceCny,
+            memberArchivePriceCny,
             cover: body.cover || './images/work-echoes.jpg',
             summary: cleanSummary,
             directorNote: String(body.directorNote || '').trim() || cleanSummary,

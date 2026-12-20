@@ -186,9 +186,12 @@ export const api = {
       receipt: {
         orderId: string;
         code: string;
+        grantType?: 'membership' | 'volume';
         tierId: Exclude<TierId, 'free'>;
+        volumeId?: string;
+        volumeLabel?: string;
         durationDays: number;
-        expiresAt: string;
+        expiresAt: string | null;
       };
       bootstrap: BootstrapPayload;
     }>('/api/membership/redeem', {
@@ -288,8 +291,11 @@ export const api = {
   },
 
   adminGenerateCodes: async (payload: {
-    tierId: Exclude<TierId, 'free'>;
-    durationDays: number;
+    grantType?: 'membership' | 'volume';
+    tierId?: Exclude<TierId, 'free'>;
+    volumeId?: string;
+    volumeLabel?: string;
+    durationDays?: number;
     count: number;
     note?: string;
   }) => {
@@ -330,6 +336,11 @@ export const api = {
     duration: string;
     aspectRatio: string;
     minTier: TierId;
+    volumeId?: string;
+    volumeLabel?: string;
+    accessMode?: 'free-pilot' | 'monthly-window' | 'early-vault' | 'archive-pack';
+    archivePriceCny?: number;
+    memberArchivePriceCny?: number;
     summary: string;
     directorNote?: string;
     cover: string;

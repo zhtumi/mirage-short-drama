@@ -144,20 +144,49 @@ function buildBootstrapPayload(db, user, currentToken = null) {
   const poll = getSetting(db, 'poll');
   const effectiveTier = resolveEffectiveTier(user);
 
+  const ownedVolumes = user
+    ? db
+        .prepare(
+          `SELECT volume_id AS volumeId, volume_label AS volumeLabel, source, unlocked_at AS unlockedAt
+           FROM user_volumes WHERE user_id = ? ORDER BY unlocked_at DESC`,
+        )
+        .all(user.id)
+    : [];
+  const ownedVolumeSet = new Set(ownedVolumes.map((v) => v.volumeId));
+
   const rawWorks = db
     .prepare('SELECT data_json FROM works ORDER BY sort_order ASC, created_at DESC')
     .all();
   const works = rawWorks.map((r) => {
     const w = JSON.parse(r.data_json);
-    const unlocked = hasAccess(effectiveTier, w.minTier);
+    const ownsVolume = Boolean(w.volumeId && ownedVolumeSet.has(w.volumeId));
+    let unlocked = false;
+    let unlockedReason = 'locked';
+    if (w.minTier === 'free') {
+      unlocked = true;
+      unlockedReason = ownsVolume ? 'volume-owned' : 'free';
+    } else if (ownsVolume) {
+      unlocked = true;
+      unlockedReason = 'volume-owned';
+    } else if (w.accessMode === 'archive-pack') {
+      unlocked = false;
+      unlockedReason = 'locked';
+    } else if (hasAccess(effectiveTier, w.minTier)) {
+      unlocked = true;
+      unlockedReason = 'subscription';
+    }
     return {
       ...w,
       unlocked,
+      unlockedByVolume: ownsVolume,
+      unlockedReason,
       patronBonus: {
         note: w.patronBonus.note,
         downloads: w.patronBonus.downloads.map((d) => ({
           ...d,
-          unlocked: hasAccess(effectiveTier, d.minTier),
+          unlocked:
+            ownsVolume ||
+            (w.accessMode !== 'archive-pack' && hasAccess(effectiveTier, d.minTier)),
         })),
       },
     };
@@ -259,6 +288,7 @@ function buildBootstrapPayload(db, user, currentToken = null) {
       patronMessage: user.patron_message || '',
       history,
       sessions,
+      ownedVolumes,
     };
   }
 
@@ -883,7 +913,7 @@ app.get('/api/admin/overview', (req, res) => {
   const db = getDb();
   const codes = db
     .prepare(
-      `SELECT code, tier_id AS tierId, duration_days AS durationDays, note, status, created_at AS createdAt, redeemed_by_email AS redeemedByEmail, redeemed_at AS redeemedAt
+      `SELECT code, COALESCE(grant_type, 'membership') AS grantType, tier_id AS tierId, volume_id AS volumeId, volume_label AS volumeLabel, duration_days AS durationDays, note, status, created_at AS createdAt, redeemed_by_email AS redeemedByEmail, redeemed_at AS redeemedAt
        FROM redeem_codes ORDER BY created_at DESC LIMIT 60`,
     )
     .all();
@@ -958,11 +988,27 @@ app.post('/api/admin/codes/generate', (req, res) => {
   if (!requireAdmin(req, res)) return;
   try {
     const db = getDb();
-    const { tierId = 'companion', durationDays = 30, count = 5, note = '' } = req.body || {};
-    if (!['lightkeeper', 'companion', 'coproducer'].includes(tierId)) {
+    const {
+      grantType = 'membership',
+      tierId = 'companion',
+      volumeId = null,
+      volumeLabel = null,
+      durationDays = 30,
+      count = 5,
+      note = '',
+    } = req.body || {};
+    if (grantType !== 'volume' && !['lightkeeper', 'companion', 'coproducer'].includes(tierId)) {
       return res.status(400).json({ error: '无效的会员等级' });
     }
-    const created = generateRedeemCodesTx(db, { tierId, durationDays, count, note });
+    const created = generateRedeemCodesTx(db, {
+      grantType,
+      tierId,
+      volumeId,
+      volumeLabel,
+      durationDays,
+      count,
+      note,
+    });
     res.json({ ok: true, created });
   } catch (err) {
     res.status(500).json({ error: err.message });
