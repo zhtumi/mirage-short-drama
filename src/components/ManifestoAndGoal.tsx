@@ -59,7 +59,7 @@ export function ManifestoAndGoal({ site, stats }: ManifestoAndGoalProps) {
                   长期同行的创作者暗房
                 </div>
                 <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-                  主线作品面向大众开源放映；赞助人托举创作周期，并共享完整幕后与共创席位。
+                  公域发高能精剪试映切片引流，站内留免费完整试看；赞助会员按月/季托举 4 集稳定产能，解锁全集完整版、存稿抢先看与共创席位。
                 </p>
               </div>
             </div>

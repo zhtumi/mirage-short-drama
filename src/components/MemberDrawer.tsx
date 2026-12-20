@@ -37,10 +37,10 @@ interface MemberDrawerProps {
 }
 
 const DEMO_PERSONAS: { tier: TierId; label: string; hint: string }[] = [
-  { tier: 'free', label: '普通访客', hint: '看公开正片、体验互动剧场第 1 幕' },
-  { tier: 'lightkeeper', label: '点灯人', hint: '解锁周记、无损母版与声音档案' },
-  { tier: 'companion', label: '同行者', hint: '解锁导演剪辑版、工作流套件、隐藏结局与反转投票' },
-  { tier: 'coproducer', label: '联合出品人', hint: '解锁全站含 RAW 试拍母带与内测 AI 声景工具' },
+  { tier: 'free', label: '普通访客', hint: '看第 1 集完整试看、体验互动剧场第 1 幕' },
+  { tier: 'lightkeeper', label: '月度会员 (¥30)', hint: '解锁过往全集 + 当月 4 集纯净高清完整版' },
+  { tier: 'companion', label: '剧场大会员 (¥68)', hint: '提前看 2 集新剧 + 废片原图 + 反转投票 + 隐藏结局' },
+  { tier: 'coproducer', label: '超前出品 (¥98)', hint: '提前看最多 4 集存稿 + 片尾署名 + 脑洞提案 + AI 剧本工具' },
 ];
 
 export function MemberDrawer({

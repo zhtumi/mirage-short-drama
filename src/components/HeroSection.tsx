@@ -135,7 +135,7 @@ export function HeroSection({
                 style={{ borderColor: 'var(--border-strong)' }}
               >
                 <Play className="h-3.5 w-3.5 fill-current text-[var(--accent)]" />
-                <span>{isEn ? 'Watch Open Pilot' : '免费看第一集正片'}</span>
+                <span>{isEn ? 'Watch Free Full Pilot' : '免费试看第 1 集完整版'}</span>
               </button>
 
               <button
@@ -181,7 +181,7 @@ export function HeroSection({
 
                 <div className="absolute top-3.5 left-3.5 flex items-center gap-2 rounded-full bg-black/55 px-3 py-1 font-mono-archive text-[11px] text-[#f2ece1] backdrop-blur-md">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#d9a45b]" />
-                  <span>AI-NATIVE CINEMA · 2.39:1</span>
+                  <span>9:16 VERTICAL AI DRAMA · 4 EPS / MO</span>
                 </div>
 
                 <div className="absolute inset-x-4 bottom-4">

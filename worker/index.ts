@@ -564,7 +564,7 @@ async function buildBootstrapPayload(
     const eff = resolveEffectiveTier(u as UserRow);
     const price = tierMap[eff]?.monthlyPrice || 0;
     if (u.id === 'u-demo-companion') {
-      demoDelta = price - (tierMap.companion?.monthlyPrice || 39);
+      demoDelta = price - (tierMap.companion?.monthlyPrice || 68);
       demoCountDelta = eff === 'free' ? -1 : 0;
     } else if (eff !== 'free') {
       extraMonthly += price;
@@ -939,8 +939,22 @@ export default {
 
         const channel =
           paymentConfig.channels.find((c: any) => c.id === body.channelId) || paymentConfig.channels[0];
-        const billingCycle = body.billingCycle === 'yearly' ? 'yearly' : 'monthly';
-        const amountCny = billingCycle === 'yearly' ? tier.yearlyPrice : tier.monthlyPrice;
+        const billingCycle =
+          body.billingCycle === 'yearly'
+            ? 'yearly'
+            : body.billingCycle === 'quarterly'
+              ? 'quarterly'
+              : 'monthly';
+        const durationDays =
+          billingCycle === 'yearly' ? 365 : billingCycle === 'quarterly' ? 90 : 30;
+        const cycleLabel =
+          billingCycle === 'yearly' ? '年度' : billingCycle === 'quarterly' ? '季度' : '月度';
+        const amountCny =
+          billingCycle === 'yearly'
+            ? tier.yearlyPrice
+            : billingCycle === 'quarterly'
+              ? (tier.quarterlyPrice ?? Math.round(tier.monthlyPrice * 3 * 0.92))
+              : tier.monthlyPrice;
 
         if (!body.simulateInstant) {
           return json({
@@ -967,12 +981,12 @@ export default {
           name: body.name || currentUser?.name,
           tierId: tier.id,
           billingCycle,
-          durationDays: billingCycle === 'yearly' ? 365 : 30,
+          durationDays,
           amountCny,
           currency: 'CNY',
           provider: channel.id,
           paymentMethod: body.paymentMethod || '微信支付',
-          label: `${tier.name} · ${billingCycle === 'yearly' ? '年度' : '月度'} (${channel.name})`,
+          label: `${tier.name} · ${cycleLabel} (${channel.name})`,
           message: body.message || '',
         });
 
@@ -1047,7 +1061,12 @@ export default {
           email: cleanEmail,
           name: body.name || currentUser?.name,
           tierId: codeRow.tier_id,
-          billingCycle: codeRow.duration_days >= 300 ? 'yearly' : 'monthly',
+          billingCycle:
+            codeRow.duration_days >= 300
+              ? 'yearly'
+              : codeRow.duration_days >= 80
+                ? 'quarterly'
+                : 'monthly',
           durationDays: codeRow.duration_days,
           amountCny: 0,
           currency: 'CNY',

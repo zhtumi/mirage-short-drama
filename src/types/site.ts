@@ -1,4 +1,5 @@
 export type TierId = 'free' | 'lightkeeper' | 'companion' | 'coproducer';
+export type BillingCycle = 'monthly' | 'quarterly' | 'yearly';
 export type Lang = 'zh' | 'en';
 
 export interface SocialLink {
@@ -84,8 +85,10 @@ export interface TierDefinition {
   name: string;
   enName: string;
   monthlyPrice: number;
+  quarterlyPrice?: number;
   yearlyPrice: number;
   usdMonthly: number;
+  usdQuarterly?: number;
   usdYearly: number;
   tagline: string;
   taglineEn?: string;
@@ -237,7 +240,7 @@ export interface CurrentUser {
   email: string;
   tier: TierId;
   rawTier: TierId;
-  billingCycle: 'monthly' | 'yearly';
+  billingCycle: BillingCycle;
   memberNo: string | null;
   expiresAt: string | null;
   joinedAt: string;

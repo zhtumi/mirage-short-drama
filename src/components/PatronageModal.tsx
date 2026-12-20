@@ -8,14 +8,20 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import type { CurrentUser, PaymentConfig, TierDefinition, TierId } from '../types/site';
+import type {
+  BillingCycle,
+  CurrentUser,
+  PaymentConfig,
+  TierDefinition,
+  TierId,
+} from '../types/site';
 import { TIER_META } from '../lib/tiers';
 
 interface PatronageModalProps {
   open: boolean;
   initialMode: 'checkout' | 'redeem';
   initialTierId: Exclude<TierId, 'free'>;
-  initialBillingCycle: 'monthly' | 'yearly';
+  initialBillingCycle: BillingCycle;
   tiers: TierDefinition[];
   paymentConfig: PaymentConfig;
   user: CurrentUser | null;
@@ -24,7 +30,7 @@ interface PatronageModalProps {
   onClose: () => void;
   onCheckout: (payload: {
     tierId: Exclude<TierId, 'free'>;
-    billingCycle: 'monthly' | 'yearly';
+    billingCycle: BillingCycle;
     channelId: string;
     paymentMethod: string;
     name: string;
@@ -67,7 +73,7 @@ export function PatronageModal({
 }: PatronageModalProps) {
   const [modalTab, setModalTab] = useState<'checkout' | 'redeem'>(initialMode);
   const [tierId, setTierId] = useState<Exclude<TierId, 'free'>>(initialTierId);
-  const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>(initialBillingCycle);
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>(initialBillingCycle);
   const [channelId, setChannelId] = useState<string>(paymentConfig.channels[0]?.id || 'weidian');
   const [paymentMethod, setPaymentMethod] = useState<string>('微信支付');
   const [name, setName] = useState(user?.name || '');
@@ -108,8 +114,15 @@ export function PatronageModal({
   const selectedTier = tiers.find((t) => t.id === tierId) || tiers[1] || tiers[0];
   const selectedChannel =
     paymentConfig.channels.find((c) => c.id === channelId) || paymentConfig.channels[0];
-  const amount =
-    billingCycle === 'yearly' ? selectedTier.yearlyPrice : selectedTier.monthlyPrice;
+  const getPriceForCycle = (t: TierDefinition, cycle: BillingCycle) =>
+    cycle === 'yearly'
+      ? t.yearlyPrice
+      : cycle === 'quarterly'
+        ? (t.quarterlyPrice ?? Math.round(t.monthlyPrice * 3 * 0.92))
+        : t.monthlyPrice;
+  const amount = getPriceForCycle(selectedTier, billingCycle);
+  const cycleUnit =
+    billingCycle === 'yearly' ? '年 (365天)' : billingCycle === 'quarterly' ? '季 (90天)' : '月 (30天)';
 
   const runCheckout = async (simulateInstant: boolean) => {
     setError('');
@@ -386,11 +399,42 @@ export function PatronageModal({
               </form>
             ) : (
               <div className="mt-5 space-y-4">
+                {/* Cycle selector inside modal */}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-[var(--text-secondary)]">选择时长周期</span>
+                  <div
+                    className="inline-flex rounded-full border p-0.5 text-[11px]"
+                    style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-elevated)' }}
+                  >
+                    {(
+                      [
+                        { id: 'monthly', label: '月卡 30天' },
+                        { id: 'quarterly', label: '季卡 90天' },
+                        { id: 'yearly', label: '年卡 365天' },
+                      ] as const
+                    ).map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => setBillingCycle(c.id)}
+                        className="rounded-full px-3 py-1 font-medium cursor-pointer"
+                        style={
+                          billingCycle === c.id
+                            ? { backgroundColor: 'var(--accent)', color: '#14110e' }
+                            : { color: 'var(--text-secondary)' }
+                        }
+                      >
+                        {c.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 {/* Tier selector */}
                 <div className="grid grid-cols-3 gap-2">
                   {tiers.map((t) => {
                     const active = t.id === selectedTier.id;
-                    const price = billingCycle === 'yearly' ? t.yearlyPrice : t.monthlyPrice;
+                    const price = getPriceForCycle(t, billingCycle);
                     return (
                       <button
                         key={t.id}
@@ -413,7 +457,7 @@ export function PatronageModal({
                         <div className="mt-1 font-mono-archive text-sm font-semibold text-[var(--accent)]">
                           ¥{price}
                           <span className="text-[10px] font-normal text-[var(--text-muted)]">
-                            /{billingCycle === 'yearly' ? '年' : '月'}
+                            /{billingCycle === 'yearly' ? '年' : billingCycle === 'quarterly' ? '季' : '月'}
                           </span>
                         </div>
                       </button>
@@ -544,7 +588,7 @@ export function PatronageModal({
                     <div className="font-mono-archive text-xl font-semibold text-[var(--text)]">
                       ¥{amount}
                       <span className="ml-1 text-xs font-normal text-[var(--text-muted)]">
-                        / {billingCycle === 'yearly' ? '年' : '月'}
+                        / {cycleUnit}
                       </span>
                     </div>
                   </div>

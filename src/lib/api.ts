@@ -1,4 +1,4 @@
-import type { AdminOrder, AdminRedeemCode, BootstrapPayload, TierId } from '../types/site';
+import type { AdminOrder, AdminRedeemCode, BillingCycle, BootstrapPayload, TierId } from '../types/site';
 import { staticEngine } from './staticEngine';
 
 const TOKEN_KEY = 'mirage_patron_token';
@@ -147,7 +147,7 @@ export const api = {
 
   checkout: async (payload: {
     tierId: Exclude<TierId, 'free'>;
-    billingCycle: 'monthly' | 'yearly';
+    billingCycle: BillingCycle;
     channelId: string;
     paymentMethod: string;
     name?: string;

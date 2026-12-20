@@ -37,8 +37,8 @@ export function WorksArchive({ works, lang, onSelectWork }: WorksArchiveProps) {
             </h2>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-[var(--text-secondary)]">
               {isEn
-                ? '100% original SFW sci-fi & body-swap vertical dramas. Public cuts stream freely; patrons unlock clean HD full editions and complete series packs.'
-                : '全站 100% 原创虚构、成年设定、严格非露骨（SFW）的快节奏脑洞爽剧。公开放映集免费看；会员通行证整体解锁纯净高清完整版与抢先更新。'}
+                ? '100% original SFW vertical AI short dramas (4 new episodes/mo). Public clips stream on social feeds; members unlock full masters and early-access vault episodes.'
+                : '全站 100% 原创成年 SFW 竖屏爽剧，固定每月稳定更新 4 集（每周 1 集）。公域看精剪试映、站内免费试看首集；会员一键解锁全集完整版与存稿抢先看。'}
             </p>
           </div>
 

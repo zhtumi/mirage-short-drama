@@ -1,12 +1,13 @@
 import type {
   AdminOrder,
   AdminRedeemCode,
+  BillingCycle,
   BootstrapPayload,
   CurrentUser,
   TierId,
 } from '../types/site';
 
-const STATIC_STORAGE_KEY = 'mirage_drama_static_db_v1';
+const STATIC_STORAGE_KEY = 'mirage_drama_static_db_v2';
 
 const TIER_RANK: Record<TierId, number> = {
   free: 0,
@@ -39,19 +40,19 @@ function createInitialStaticState(): StaticDbState {
       location: '独立 AI 竖屏脑洞短剧 & 工具工坊 · 免梯子直连',
       avatar: './images/creator-avatar.jpg',
       heroImage: './images/hero-studio.jpg',
-      heroCaption: '正在制作 · 《附身 APP》EP.28 纯净高清版 & 多智能体剧本工具更新',
-      statusBadge: '连载更新中 · 《附身 APP》已更至 27 集 · 本月 AI 算力回血中',
-      headline: '原创脑洞 AI 竖屏爽剧，和愿意同行的人一起把更新跑下去。',
-      headlineEn: 'Original AI sci-fi & body-swap vertical short dramas, sustained by patrons.',
+      heroCaption: '每周稳定更 1 集（每月 4 集）· 《附身 APP》EP.28 纯净完整版制作中',
+      statusBadge: '每月稳定 4 集 · 《附身 APP》已更至 27 集 · 公域放精剪试映，本站看全集与存稿',
+      headline: '原创脑洞 AI 竖屏爽剧，每月稳定 4 集，和铁粉一起把更新跑下去。',
+      headlineEn: '4 Original Vertical AI Short Dramas Every Month — Sustained by Patrons.',
       subheadline:
-        '这里不是按集叫卖的视频货架。B站/抖音公开发布版永久免费看；成为赞助会员，主要是帮我分担每月高昂的 AI 视频抽卡、算力与配音成本——作为回礼，你可以解锁纯净高清完整版、抢先看新集、玩互动分支剧场，并用我的 AI 剧本工具。',
+        '抖音 / B 站 / 小红书公域免费发高能精剪试映切片；这里不搞按集割韭菜的短剧小程序——成为赞助会员分担每月 AI 抽卡与算力成本，即可一口气看往期全集 + 当月 4 集完整正片，大会员/出品人还能提前解锁存稿库与自研 AI 剧本工具。',
       subheadlineEn:
-        'No per-video paywalls. Public cuts stream freely on social channels; patronage covers monthly AI generation & compute costs while unlocking clean 4K masters, early episodes, interactive stories, and our AI scriptwriting tools.',
-      manifestoTitle: '为什么走「AI 成本回血赞助」，而不是按条卖视频？',
-      manifestoTitleEn: 'Why Patronage for AI Compute Costs Instead of Selling Clips?',
+        'Social channels stream edited highlight previews; patronage covers monthly AI generation & compute costs while unlocking 4 full episodes/month, the entire 27-episode back-catalog, early vault access, and our AI scriptwriting tools.',
+      manifestoTitle: '为什么走「公域精剪引流 + 独立站月更 4 集赞助制」？',
+      manifestoTitleEn: 'Why Public Highlights + 4 Full Episodes/Month Patronage?',
       manifestoBody: [
-        '做一部高一致性的原创 AI 竖屏脑洞短剧（《附身 APP》《变身相机》《现实改变笔记》），每一集背后都要烧掉大量视频模型抽卡积分、算力与声音后期时间。如果每集标个价签硬卖，既显得像低质感小商贩，又容易把节奏带偏。',
-        '所以我把目标定得很实在：不追求暴利，只要每月回血 ¥10,000 左右的 AI 生成与制作成本，就能安心把脑洞系列稳定日更/周更下去。所有公开放映版继续免费供大家围观；愿意搭把手的铁粉，按月或按季支持即可成为「同行者」。',
+        '做一部高一致性的原创 AI 竖屏脑洞短剧（《附身 APP》《变身相机》《现实改变笔记》），每一集都要烧掉大量视频模型抽卡积分、算力与后期配音时间。公域短视频里我们会剪出高能前半段作为免费试映切片，让更多同好看到。',
+        '为了不透支产能、也不把画质做烂，我把独立站节奏定死在「每月稳定 4 集（每周更 1 集）」，同时手里常备存稿缓冲。只要每月回血 ¥10,000 左右 AI 成本（约 230 位会员即可达成），就能一直高水准稳更下去。',
         '本站坚持 100% 虚构原创、成年角色设定、严格非露骨（SFW）的午夜奇幻爽剧路线——爽点全部放在身份反转、脑洞设定与反差演出上，让大家看得过瘾、我也做得踏实。',
       ],
       complianceNote:
@@ -68,8 +69,8 @@ function createInitialStaticState(): StaticDbState {
       ],
       monthlyGoal: {
         targetCny: 10000,
-        basePledgedCny: 6840,
-        basePatronCount: 214,
+        basePledgedCny: 7160,
+        basePatronCount: 162,
         costBreakdown: [
           { label: '视频模型积分 / 抽卡与即梦消耗', percent: 48 },
           { label: '本地 GPU 算力、生图与声线克隆', percent: 26 },
@@ -79,36 +80,36 @@ function createInitialStaticState(): StaticDbState {
         milestones: [
           {
             thresholdCny: 5000,
-            title: '覆盖基础 AI 抽卡成本 · 保持稳定周更',
-            description: '保证《附身 APP》与《变身相机》公开发布版稳定不断更。',
+            title: '覆盖基础 AI 抽卡成本 · 稳住每月 4 集周更',
+            description: '保证每周固定 1 集完整正片不断更，公域同步持续更新高能精剪试映切片。',
           },
           {
             thresholdCny: 8000,
-            title: '全系列开放纯净高清无水印完整版',
-            description: '为所有同行者同步提供无遮挡纯净版与 4K 合集高速直下。',
+            title: '常备 5–6 集高清存稿池 · 稳妥开启超前点映',
+            description: '为大会员稳保提前 2 集、超前出品会员稳保提前解锁最多 4 集库存。',
           },
           {
             thresholdCny: 10000,
-            title: '100% 回血本月 AI 成本 · 加更双线特别篇',
-            description: '每月加更 1 部 10 分钟强反转特别篇，由同行者投票决定脑洞设定。',
+            title: '100% 回血本月 AI 成本 · 加更联动特别番外',
+            description: '每月额外加更 1 篇互动分支番外或 8 分钟强反转联动篇，由大会员投票决定设定。',
           },
           {
             thresholdCny: 15000,
-            title: '持续开源升级「多智能体剧本管理器」',
-            description: '把我的自研剧本引擎打包成免配置一键安装包，免费回馈核心会员。',
+            title: '启动双语出海与「多智能体剧本管理器」持续迭代',
+            description: '同步推出英配海外版并把自研剧本管理器升级为免配置一键包，免费回馈核心会员。',
           },
         ],
       },
     },
     stats: {
-      currentPledgedCny: 6840,
+      currentPledgedCny: 7160,
       targetCny: 10000,
-      progressPercent: 68,
-      totalPatrons: 214,
+      progressPercent: 72,
+      totalPatrons: 162,
       coffeeCount: 3,
       coffeeTotalCny: 115,
       recordedOrdersCount: 1,
-      recordedRevenueCny: 39,
+      recordedRevenueCny: 68,
       maxDevicesPerUser: 2,
     },
     paymentConfig: {
@@ -154,64 +155,70 @@ function createInitialStaticState(): StaticDbState {
     tiers: [
       {
         id: 'lightkeeper',
-        name: '算力点灯人',
-        enName: 'Lightkeeper',
-        monthlyPrice: 19,
-        yearlyPrice: 188,
-        usdMonthly: 3,
-        usdYearly: 28,
-        tagline: '帮 UP 主充一管抽卡积分，解锁纯净高清完整版与创作笔记',
-        taglineEn: 'Help fuel monthly AI generation costs & unlock clean HD episodes.',
+        name: '月度会员',
+        enName: 'Monthly Member',
+        monthlyPrice: 30,
+        quarterlyPrice: 85,
+        yearlyPrice: 298,
+        usdMonthly: 5,
+        usdQuarterly: 13,
+        usdYearly: 45,
+        tagline: '公域看精剪试映，这里看全集完整版 · 同步追更当月 4 集正片',
+        taglineEn: 'Full 27+ episode back-catalog + all 4 new full episodes each month.',
         recommended: false,
         accent: 'stone',
-        badgeText: '轻度回血',
+        badgeText: '主力回血档',
         perks: [
+          '解锁全站过往完结合集（《附身 APP》27 集、《变身相机》等）纯净高清完整版',
+          '同步观看当月固定更新的 4 集完整正片（每周 1 集不断更）',
           '专属编号数字会员卡（2 台设备防共享）+ 网站鸣谢墙署名',
-          '解锁《附身 APP》全系列纯净高清无贴纸完整版',
-          '解锁每集幕后制作周记、人物定妆原图与声线笔记',
-          '支持按月/按季用 12 位通行码灵活续期，无强制自动扣费',
+          '支持 30 天月卡 / 90 天季卡 12 位通行码灵活续期，无自动扣费',
         ],
       },
       {
         id: 'companion',
-        name: '剧场同行者',
-        enName: 'Companion',
-        monthlyPrice: 39,
-        yearlyPrice: 388,
-        usdMonthly: 6,
-        usdYearly: 56,
-        tagline: '主推档位：抢先看新集、解锁全部脑洞合集 + AI 工作流 + 反转投票',
-        taglineEn: 'Early access, full drama library, AI workflow packs & episode twist polls.',
+        name: '剧场大会员',
+        enName: 'Grand Patron',
+        monthlyPrice: 68,
+        quarterlyPrice: 188,
+        yearlyPrice: 680,
+        usdMonthly: 10,
+        usdQuarterly: 28,
+        usdYearly: 98,
+        tagline: '主推档位：提前看 2 集新剧 + 幕后 NG 废片原图 + 下集脑洞反转投票',
+        taglineEn: 'Watch 2 episodes ahead + outtakes, character sheets, twist polls & hidden endings.',
         recommended: true,
         accent: 'amber',
-        badgeText: '最多老粉选',
+        badgeText: '提前看 2 集 · 主推',
         perks: [
-          '包含「算力点灯人」全部权益',
-          '新剧抢先 48 小时看 + 完整合集（附身APP / 变身相机 / 现实改变笔记 / 邪记）',
-          '解锁「多智能体剧本管理器」打包版与短剧提示词/角色锁脸工作流',
-          '拥有每期「下集附身对象 / 脑洞反转走向」投票权',
-          '解锁网页版互动分支剧场全部隐藏结局',
+          '包含「月度会员」全部权益（往期全集 + 当月 4 集完整版）',
+          '抢先提前看 2 集未公开发布的新剧正片（快人两周追更）',
+          '解锁每集幕后未公开 NG 废片、角色定妆原图与制作复盘笔记',
+          '拥有每期「下集附身对象 / 脑洞反转走向」共创投票权',
+          '解锁网页版《附身 APP》互动分支剧场全部隐藏结局',
         ],
       },
       {
         id: 'coproducer',
-        name: '联合出品赞助',
-        enName: 'Co-Producer',
-        monthlyPrice: 99,
+        name: '超前出品会员',
+        enName: 'Executive Co-Producer',
+        monthlyPrice: 98,
+        quarterlyPrice: 268,
         yearlyPrice: 980,
         usdMonthly: 15,
-        usdYearly: 140,
-        tagline: '深度支持单月算力大头，享片尾署名、未公开废片合集与脑洞提案',
-        taglineEn: 'Co-Producer end-credits, unreleased outtakes & direct episode pitching.',
+        usdQuarterly: 39,
+        usdYearly: 142,
+        tagline: '超前解锁存稿放映室（最多提前 4 集）+ 片尾署名 + 脑洞提案 + AI 剧本工具',
+        taglineEn: 'Up to 4 vault episodes ahead + end credits, story pitches & AI script tools.',
         recommended: false,
         accent: 'terracotta',
-        badgeText: '深度共创',
+        badgeText: '存稿抢先看 · 最多 4 集',
         perks: [
-          '包含「剧场同行者」全部权益',
-          '每部正片片尾独立「联合出品赞助」署名',
-          '解锁未公开试作、NG 脑洞废片大合集与抢先粗剪看片',
-          '每月可提交 1 个原创脑洞设定提案进入候选池',
-          '优先体验所有新研发的 AI 剧本与视频辅助小工具',
+          '包含「剧场大会员」全部权益（含废片、投票与互动隐藏结局）',
+          '超前解锁存稿放映室：抢先看最多 4 集未公开新剧库存（常备存稿稳保提前 ≥2 集）',
+          '当月 4 集正片片尾独立「联合出品赞助」署名',
+          '每月可提交 1 个原创成年 SFW 脑洞 / 换身设定提案进入制作候选池',
+          '免费解锁自研「多智能体剧本管理器」更新包与 AI 竖屏锁脸工作流套件（单买 ¥199）',
         ],
       },
     ],
@@ -898,7 +905,7 @@ export const staticEngine = {
 
   checkout: async (payload: {
     tierId: Exclude<TierId, 'free'>;
-    billingCycle: 'monthly' | 'yearly';
+    billingCycle: BillingCycle;
     channelId: string;
     paymentMethod: string;
     name?: string;
@@ -911,7 +918,12 @@ export const staticEngine = {
     const channel =
       state.bootstrap.paymentConfig.channels.find((c) => c.id === payload.channelId) ||
       state.bootstrap.paymentConfig.channels[0];
-    const amountCny = payload.billingCycle === 'yearly' ? tier.yearlyPrice : tier.monthlyPrice;
+    const amountCny =
+      payload.billingCycle === 'yearly'
+        ? tier.yearlyPrice
+        : payload.billingCycle === 'quarterly'
+          ? (tier.quarterlyPrice ?? Math.round(tier.monthlyPrice * 3 * 0.92))
+          : tier.monthlyPrice;
 
     if (!payload.simulateInstant) {
       return {
@@ -923,7 +935,10 @@ export const staticEngine = {
     }
 
     const u = ensureUser(state, payload.email, payload.name);
-    const days = payload.billingCycle === 'yearly' ? 365 : 30;
+    const days =
+      payload.billingCycle === 'yearly' ? 365 : payload.billingCycle === 'quarterly' ? 90 : 30;
+    const cycleLabel =
+      payload.billingCycle === 'yearly' ? '年度' : payload.billingCycle === 'quarterly' ? '季度' : '月度';
     const now = new Date().toISOString();
     const expiresAt = new Date(Date.now() + days * 86400 * 1000).toISOString();
     if (!u.memberNo) u.memberNo = `#${String(state.nextSeq++).padStart(4, '0')}`;
@@ -939,7 +954,7 @@ export const staticEngine = {
       date: now.slice(0, 10),
       provider: channel.id,
       paymentMethod: payload.paymentMethod,
-      label: `${tier.name} · ${payload.billingCycle === 'yearly' ? '年度' : '月度'} (${channel.name})`,
+      label: `${tier.name} · ${cycleLabel} (${channel.name})`,
       amount: amountCny,
       status: 'confirmed',
     });

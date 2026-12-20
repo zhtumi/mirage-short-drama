@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { api, getStoredAdminPin } from './lib/api';
-import type { ArchiveWork, BootstrapPayload, Lang, TierId } from './types/site';
+import type { ArchiveWork, BillingCycle, BootstrapPayload, Lang, TierId } from './types/site';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { ManifestoAndGoal } from './components/ManifestoAndGoal';
@@ -35,7 +35,7 @@ export default function App() {
   const [patronageOpen, setPatronageOpen] = useState(false);
   const [patronageMode, setPatronageMode] = useState<'checkout' | 'redeem'>('checkout');
   const [patronageTier, setPatronageTier] = useState<Exclude<TierId, 'free'>>('companion');
-  const [patronageCycle, setPatronageCycle] = useState<'monthly' | 'yearly'>('monthly');
+  const [patronageCycle, setPatronageCycle] = useState<BillingCycle>('monthly');
   const [memberOpen, setMemberOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [adminUnlocked, setAdminUnlocked] = useState<boolean>(() => Boolean(getStoredAdminPin()));
@@ -105,7 +105,7 @@ export default function App() {
 
   const openJoinTier = (
     tierId: Exclude<TierId, 'free'> = 'companion',
-    cycle: 'monthly' | 'yearly' = 'monthly',
+    cycle: BillingCycle = 'monthly',
   ) => {
     setPatronageMode('checkout');
     setPatronageTier(tierId);
@@ -195,6 +195,7 @@ export default function App() {
         />
 
         <PatronageSection
+          site={data.site}
           paymentConfig={data.paymentConfig}
           tiers={data.tiers}
           user={data.user}
@@ -206,6 +207,7 @@ export default function App() {
             setData(res.bootstrap);
             notify(`谢谢 ${payload.name} 请剧场喝一杯 ¥${payload.amount} 的手冲咖啡！`);
           }}
+          onNotify={notify}
         />
 
         <PatronWall

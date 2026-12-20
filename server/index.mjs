@@ -96,7 +96,7 @@ function computeStats(db, site, tiers) {
     const effTier = resolveEffectiveTier(u);
     const price = tierMap[effTier]?.monthlyPrice || 0;
     if (u.id === 'u-demo-companion') {
-      demoDelta = price - (tierMap.companion?.monthlyPrice || 48);
+      demoDelta = price - (tierMap.companion?.monthlyPrice || 68);
       demoCountDelta = effTier === 'free' ? -1 : 0;
     } else if (effTier !== 'free') {
       extraMonthly += price;
@@ -479,12 +479,23 @@ app.post('/api/membership/checkout', (req, res) => {
       return res.status(400).json({ error: '请填写用于接收通行证与自动回调绑定的邮箱' });
     }
 
-    const amountCny = billingCycle === 'yearly' ? tier.yearlyPrice : tier.monthlyPrice;
-    const durationDays = billingCycle === 'yearly' ? 365 : 30;
+    const normCycle =
+      billingCycle === 'yearly'
+        ? 'yearly'
+        : billingCycle === 'quarterly'
+          ? 'quarterly'
+          : 'monthly';
+    const amountCny =
+      normCycle === 'yearly'
+        ? tier.yearlyPrice
+        : normCycle === 'quarterly'
+          ? (tier.quarterlyPrice ?? Math.round(tier.monthlyPrice * 3 * 0.92))
+          : tier.monthlyPrice;
+    const durationDays = normCycle === 'yearly' ? 365 : normCycle === 'quarterly' ? 90 : 30;
     const redirectUrl = buildHostedCheckoutUrl({
       channel,
       tier,
-      billingCycle,
+      billingCycle: normCycle,
       email: cleanEmail,
       userId: currentUser?.id,
     });

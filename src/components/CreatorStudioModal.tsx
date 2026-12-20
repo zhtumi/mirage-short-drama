@@ -721,9 +721,9 @@ export function CreatorStudioModal({
                     className="rounded-xl border px-3 py-2 text-[var(--text)] outline-none"
                     style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-card)' }}
                   >
-                    <option value="lightkeeper">点灯人</option>
-                    <option value="companion">同行者</option>
-                    <option value="coproducer">联合出品人</option>
+                    <option value="lightkeeper">月度会员 (¥30)</option>
+                    <option value="companion">剧场大会员 (¥68 · 提前2集)</option>
+                    <option value="coproducer">超前出品会员 (¥98 · 提前存稿)</option>
                   </select>
                   <select
                     value={genDays}
@@ -888,9 +888,9 @@ export function CreatorStudioModal({
                     style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-elevated)' }}
                   >
                     <option value="free">所有人公开阅读</option>
-                    <option value="lightkeeper">点灯人及以上</option>
-                    <option value="companion">同行者及以上</option>
-                    <option value="coproducer">联合出品人专享</option>
+                    <option value="lightkeeper">月度会员及以上</option>
+                    <option value="companion">剧场大会员及以上</option>
+                    <option value="coproducer">超前出品专享</option>
                   </select>
                 </div>
                 <div>

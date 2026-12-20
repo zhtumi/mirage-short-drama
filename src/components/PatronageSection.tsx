@@ -1,26 +1,113 @@
 import { useState } from 'react';
-import { Check, Coffee, KeyRound, ShieldCheck, Sparkles } from 'lucide-react';
+import {
+  Archive,
+  Check,
+  Coffee,
+  Cpu,
+  ExternalLink,
+  KeyRound,
+  Mail,
+  ShieldCheck,
+  Sparkles,
+  Wand2,
+  X,
+} from 'lucide-react';
 import type {
+  BillingCycle,
   CurrentUser,
   Lang,
   PaymentConfig,
+  SiteConfig,
   TierDefinition,
   TierId,
 } from '../types/site';
 
 interface PatronageSectionProps {
+  site: SiteConfig;
   paymentConfig: PaymentConfig;
   tiers: TierDefinition[];
   user: CurrentUser | null;
   lang: Lang;
-  onSelectTier: (tierId: Exclude<TierId, 'free'>, billingCycle: 'monthly' | 'yearly') => void;
+  onSelectTier: (tierId: Exclude<TierId, 'free'>, billingCycle: BillingCycle) => void;
   onOpenRedeem: () => void;
   onSendCoffee: (payload: { name: string; amount: number; message: string }) => Promise<void>;
+  onNotify: (msg: string) => void;
 }
+
+interface ExtraOffer {
+  id: string;
+  tag: string;
+  title: string;
+  priceLabel: string;
+  unitLabel: string;
+  summary: string;
+  highlights: string[];
+  guardrail: string;
+  ctaLabel: string;
+  icon: 'wand' | 'archive' | 'cpu';
+}
+
+const EXTRA_OFFERS: ExtraOffer[] = [
+  {
+    id: 'co-create-slot',
+    tag: '每月限量 2 席 · 灵感共创',
+    title: '单集脑洞共创冠名席',
+    priceLabel: '¥599',
+    unitLabel: '/ 席（当月拍进正片或番外）',
+    summary:
+      '你出原创脑洞设定（道具规则 / 身份反转桥段 / 成年原创人设），我将其拍进当月 4 集正片或 3 分钟特别番外，零等待排队。',
+    highlights: [
+      '成片片头与片尾独立署名「本集脑洞灵感赞助：你的称呼」',
+      '赠送该集 4K 纯净无水印母带 + 幕后分镜与定妆原图包',
+      '额外附赠 90 天「超前出品会员」通行码（价值 ¥268）',
+    ],
+    guardrail:
+      '创作边界：仅限 100% 虚构原创、成年角色设定与严格非露骨（SFW）奇幻脑洞；不接真人照片、不接侵权第三方 IP，制作人保留最终镜头节奏与剪辑权。',
+    ctaLabel: '查看席位细则 / 去小店预约',
+    icon: 'wand',
+  },
+  {
+    id: 'season1-archive',
+    tag: '免续费 · 一次性买断',
+    title: '《附身 APP》第 1 季 27 集典藏码',
+    priceLabel: '¥118',
+    unitLabel: '/ 365 天有效通行码',
+    summary:
+      '不想每月续费的新粉首选：一次性领一张 365 天典藏通行码，随时一口气刷完第 1 季全 27 集纯净高清完整版与合集包。',
+    highlights: [
+      '完整收录《附身 APP》EP.01–27 纯净无贴纸高清版（支持跨设备追看）',
+      '打包附赠第 1 季全角色定妆原画集 + 精彩 NG 脑洞废片集锦',
+      '小店自动发 12 位码，站内 1 秒核销，零自动续费顾虑',
+    ],
+    guardrail:
+      '说明：典藏码专注第 1 季完结合集与设定集归档；如需同步追更当月 4 集新剧与提前看存稿库，可随时叠加月卡/季卡。',
+    ctaLabel: '去小店领典藏买断码',
+    icon: 'archive',
+  },
+  {
+    id: 'creator-toolkit',
+    tag: '创作者同款工具 · 独立买断',
+    title: 'AI 竖屏短剧工作流 + 多智能体剧本工具',
+    priceLabel: '¥199',
+    unitLabel: '/ 买断包（¥98 会员免费含）',
+    summary:
+      '专门做给想拍同款高一致性 AI 短剧的创作者：带走我的自研多智能体剧本管理器 + 角色锁脸分镜工作流 + 抽卡省积分复盘。',
+    highlights: [
+      '自研「多智能体剧本管理器」本地开箱版与完整部署文档（React + FastAPI）',
+      '27 集实战打磨的 9:16 分镜拆解表、主角锁脸三视图与声线配音工作流',
+      '如何把 AI 视频废片率压低一半、控制单集抽卡预算的真实复盘清单',
+    ],
+    guardrail:
+      '提示：已是「¥98 超前出品会员」无需单独购买，可直接在上方「AI 实验产品」区免费下载全部工具与更新包。',
+    ctaLabel: '获取工具买断包说明',
+    icon: 'cpu',
+  },
+];
 
 const COFFEE_PRESETS = [19, 30, 66];
 
 export function PatronageSection({
+  site,
   paymentConfig,
   tiers,
   user,
@@ -28,13 +115,35 @@ export function PatronageSection({
   onSelectTier,
   onOpenRedeem,
   onSendCoffee,
+  onNotify,
 }: PatronageSectionProps) {
-  const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
+  const [activeOffer, setActiveOffer] = useState<ExtraOffer | null>(null);
   const [coffeeAmount, setCoffeeAmount] = useState<number>(30);
   const [coffeeName, setCoffeeName] = useState(user?.name || '');
   const [coffeeMsg, setCoffeeMsg] = useState('');
   const [sendingCoffee, setSendingCoffee] = useState(false);
   const isEn = lang === 'en';
+  const primaryShop = paymentConfig.channels.find((c) => c.enabled) || paymentConfig.channels[0];
+
+  const getTierPrice = (tier: TierDefinition, cycle: BillingCycle) => {
+    if (cycle === 'yearly') return { cny: tier.yearlyPrice, usd: tier.usdYearly, months: 12 };
+    if (cycle === 'quarterly') {
+      const qCny = tier.quarterlyPrice ?? Math.round(tier.monthlyPrice * 3 * 0.92);
+      const qUsd = tier.usdQuarterly ?? Math.round(tier.usdMonthly * 3 * 0.92);
+      return { cny: qCny, usd: qUsd, months: 3 };
+    }
+    return { cny: tier.monthlyPrice, usd: tier.usdMonthly, months: 1 };
+  };
+
+  const handleCopyEmail = async () => {
+    try {
+      await navigator.clipboard.writeText(site.email);
+      onNotify(`已复制站长联系邮箱：${site.email}`);
+    } catch {
+      onNotify(`联系邮箱：${site.email}`);
+    }
+  };
 
   const handleCoffee = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,17 +169,22 @@ export function PatronageSection({
           </div>
           <h2 className="mt-3 font-serif-editorial text-2xl font-semibold text-[var(--text)] sm:text-4xl">
             {isEn
-              ? 'Fuel Monthly AI Compute, Unlock Every Full Cut'
-              : '帮我分担一点 AI 算力成本，一起追更下去'}
+              ? '4 New Episodes Every Month — Fuel AI Compute, Unlock Full Cuts'
+              : '每月稳定 4 集完整正片 · 赞助算力回血，解锁全集与存稿抢先看'}
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
             {isEn
-              ? 'Simple 2-step flow: get your 12-char Pass Code via WeChat Pay / Alipay shop, then redeem right here in 1 second.'
-              : '极简两步：在小店（微信支付 / 支付宝）自动领一张 12 位通行码，回本站 1 秒粘贴激活——没有自动扣费套路，随时可停。'}
+              ? 'Public channels stream highlight previews; get a 12-char Pass Code via WeChat Pay / Alipay shop and unlock full episodes here in 1 second.'
+              : '公域短视频放高能精剪试映；在微信 / 支付宝小店领一张 12 位通行码，回本站 1 秒解锁当月 4 集完整正片、往期全集与存稿抢先看——无自动扣费套路。'}
           </p>
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-[11px]">
-            {['微信支付（微店自动发码）', '支付宝（面包多 / 淘宝 / 闲鱼）', '12 位通行码 1 秒核销', '无自动续费套路'].map(
+            {[
+              '每周固定 1 集 · 每月 4 集',
+              '微信 / 支付宝小店自动发码',
+              '12 位通行码 1 秒云端核销',
+              '季卡更省 · 无自动扣费',
+            ].map(
               (m) => (
                 <span
                   key={m}
@@ -88,30 +202,27 @@ export function PatronageSection({
               className="inline-flex items-center rounded-full border p-1"
               style={{ borderColor: 'var(--border-strong)', backgroundColor: 'var(--bg-elevated)' }}
             >
-              <button
-                type="button"
-                onClick={() => setBillingCycle('monthly')}
-                className="rounded-full px-5 py-1.5 text-xs font-medium transition-all cursor-pointer"
-                style={
-                  billingCycle === 'monthly'
-                    ? { backgroundColor: 'var(--accent)', color: '#14110e' }
-                    : { color: 'var(--text-secondary)' }
-                }
-              >
-                {isEn ? 'Monthly' : '按月支持'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setBillingCycle('yearly')}
-                className="rounded-full px-5 py-1.5 text-xs font-medium transition-all cursor-pointer"
-                style={
-                  billingCycle === 'yearly'
-                    ? { backgroundColor: 'var(--accent)', color: '#14110e' }
-                    : { color: 'var(--text-secondary)' }
-                }
-              >
-                {isEn ? 'Yearly (Save ~20%)' : '年度同行 · 省 2 个月'}
-              </button>
+              {(
+                [
+                  { id: 'monthly', zh: '按月 (30天)', en: 'Monthly' },
+                  { id: 'quarterly', zh: '季卡推荐 (90天 · 省10%)', en: 'Quarterly (-10%)' },
+                  { id: 'yearly', zh: '年卡 (省2个月)', en: 'Yearly (-17%)' },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setBillingCycle(item.id)}
+                  className="rounded-full px-4 py-1.5 text-xs font-medium transition-all cursor-pointer"
+                  style={
+                    billingCycle === item.id
+                      ? { backgroundColor: 'var(--accent)', color: '#14110e' }
+                      : { color: 'var(--text-secondary)' }
+                  }
+                >
+                  {isEn ? item.en : item.zh}
+                </button>
+              ))}
             </div>
 
             <button
@@ -130,10 +241,20 @@ export function PatronageSection({
         <div className="mt-12 grid gap-6 lg:grid-cols-3">
           {tiers.map((tier) => {
             const isCurrent = user?.tier === tier.id;
-            const cnyPrice = billingCycle === 'yearly' ? tier.yearlyPrice : tier.monthlyPrice;
-            const usdPrice = billingCycle === 'yearly' ? tier.usdYearly : tier.usdMonthly;
-            const monthlyEq =
-              billingCycle === 'yearly' ? Math.round(tier.yearlyPrice / 12) : tier.monthlyPrice;
+            const { cny: cnyPrice, usd: usdPrice, months } = getTierPrice(tier, billingCycle);
+            const monthlyEq = Math.round(cnyPrice / months);
+            const unitText =
+              billingCycle === 'yearly'
+                ? isEn
+                  ? 'year'
+                  : '年'
+                : billingCycle === 'quarterly'
+                  ? isEn
+                    ? '90 days'
+                    : '季 (90天)'
+                  : isEn
+                    ? 'mo'
+                    : '月 (30天)';
 
             return (
               <div
@@ -189,15 +310,13 @@ export function PatronageSection({
                     <span className="font-mono-archive text-3xl font-semibold text-[var(--text)]">
                       {isEn ? `$${usdPrice}` : `¥${cnyPrice}`}
                     </span>
-                    <span className="text-xs text-[var(--text-muted)]">
-                      / {billingCycle === 'yearly' ? (isEn ? 'year' : '年') : isEn ? 'mo' : '月'}
-                    </span>
+                    <span className="text-xs text-[var(--text-muted)]">/ {unitText}</span>
                     <span className="ml-auto font-mono-archive text-[11px] text-[var(--accent)]">
                       {isEn
                         ? `≈ ¥${cnyPrice}`
-                        : billingCycle === 'yearly'
-                          ? `折合 ¥${monthlyEq}/月`
-                          : '无自动扣费'}
+                        : billingCycle === 'monthly'
+                          ? '无自动扣费'
+                          : `折合 ¥${monthlyEq}/月`}
                     </span>
                   </div>
 
@@ -247,6 +366,93 @@ export function PatronageSection({
               </div>
             );
           })}
+        </div>
+
+        {/* Expanded High-Margin Offerings: Story Co-Creation Slot, Season 1 Archive Pass, AI Toolkit */}
+        <div className="mt-10">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <div className="font-mono-archive text-[11px] tracking-[0.2em] text-[var(--accent)] uppercase">
+                CO-CREATION & COLLECTOR PACKS
+              </div>
+              <h3 className="mt-1 font-serif-editorial text-xl font-semibold text-[var(--text)]">
+                {isEn
+                  ? 'Limited Story Co-Creation, Season Pass & Creator Toolkit'
+                  : '更多轻资产共创席位、老季买断与创作者同款工具'}
+              </h3>
+            </div>
+            <span className="text-xs text-[var(--text-muted)]">
+              均走小店自动发码或站长直连确认 · 零额外繁琐流程
+            </span>
+          </div>
+
+          <div className="grid gap-5 lg:grid-cols-3">
+            {EXTRA_OFFERS.map((offer) => {
+              const Icon =
+                offer.icon === 'wand' ? Wand2 : offer.icon === 'archive' ? Archive : Cpu;
+              return (
+                <div
+                  key={offer.id}
+                  className="editorial-card flex flex-col justify-between rounded-3xl p-6"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-medium"
+                        style={{
+                          borderColor: 'var(--accent-border)',
+                          backgroundColor: 'var(--accent-soft)',
+                          color: 'var(--accent)',
+                        }}
+                      >
+                        <Icon className="h-3 w-3" />
+                        <span>{offer.tag}</span>
+                      </span>
+                    </div>
+
+                    <h4 className="mt-3.5 font-serif-editorial text-lg font-semibold text-[var(--text)]">
+                      {offer.title}
+                    </h4>
+
+                    <div className="mt-2.5 flex items-baseline gap-1.5">
+                      <span className="font-mono-archive text-2xl font-semibold text-[var(--accent)]">
+                        {offer.priceLabel}
+                      </span>
+                      <span className="text-[11px] text-[var(--text-muted)]">
+                        {offer.unitLabel}
+                      </span>
+                    </div>
+
+                    <p className="mt-2.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                      {offer.summary}
+                    </p>
+
+                    <ul className="mt-4 space-y-2">
+                      {offer.highlights.map((h) => (
+                        <li
+                          key={h}
+                          className="flex items-start gap-2 text-[11px] leading-relaxed text-[var(--text-secondary)]"
+                        >
+                          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                          <span>{h}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveOffer(offer)}
+                    className="mt-6 inline-flex w-full items-center justify-center gap-1.5 rounded-full border py-2.5 text-xs font-medium text-[var(--text)] transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] cursor-pointer"
+                    style={{ borderColor: 'var(--border-strong)' }}
+                  >
+                    <span>{offer.ctaLabel}</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         {/* One-time AI Compute Boost / Coffee Bar */}
@@ -342,6 +548,108 @@ export function PatronageSection({
           <span className="leading-relaxed">{paymentConfig.domesticNotice}</span>
         </div>
       </div>
+
+      {/* Special Offer Detail Modal */}
+      {activeOffer && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+          onClick={() => setActiveOffer(null)}
+        >
+          <div
+            className="relative w-full max-w-lg rounded-3xl border p-6 shadow-2xl sm:p-7"
+            style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-strong)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setActiveOffer(null)}
+              className="absolute top-5 right-5 inline-flex h-8 w-8 items-center justify-center rounded-full border text-[var(--text-secondary)] hover:text-[var(--text)] cursor-pointer"
+              style={{ borderColor: 'var(--border)' }}
+              aria-label="关闭"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="font-mono-archive text-[11px] tracking-widest text-[var(--accent)] uppercase">
+              {activeOffer.tag}
+            </div>
+            <h3 className="mt-2 font-serif-editorial text-2xl font-semibold text-[var(--text)]">
+              {activeOffer.title}
+            </h3>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="font-mono-archive text-2xl font-semibold text-[var(--accent)]">
+                {activeOffer.priceLabel}
+              </span>
+              <span className="text-xs text-[var(--text-muted)]">{activeOffer.unitLabel}</span>
+            </div>
+
+            <p className="mt-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+              {activeOffer.summary}
+            </p>
+
+            <ul className="mt-4 space-y-2.5 rounded-2xl border p-4" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-elevated)' }}>
+              {activeOffer.highlights.map((h) => (
+                <li
+                  key={h}
+                  className="flex items-start gap-2 text-xs leading-relaxed text-[var(--text)]"
+                >
+                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                  <span>{h}</span>
+                </li>
+              ))}
+            </ul>
+
+            <div
+              className="mt-4 flex items-start gap-2 rounded-2xl border p-3.5 text-[11px] leading-relaxed text-[var(--text-secondary)]"
+              style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-subtle)' }}
+            >
+              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--sage)]" />
+              <span>{activeOffer.guardrail}</span>
+            </div>
+
+            <div className="mt-6 flex flex-wrap gap-2.5">
+              {primaryShop && (
+                <a
+                  href={primaryShop.checkoutBaseUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-medium transition-all hover:brightness-110"
+                  style={{ backgroundColor: 'var(--accent)', color: '#14110e' }}
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>前往小店自助下单</span>
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  const id = activeOffer.id;
+                  setActiveOffer(null);
+                  if (id === 'co-create-slot') {
+                    handleCopyEmail();
+                  } else {
+                    onOpenRedeem();
+                  }
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border px-4 py-2.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                style={{ borderColor: 'var(--border-strong)' }}
+              >
+                {activeOffer.id === 'co-create-slot' ? (
+                  <>
+                    <Mail className="h-3.5 w-3.5 text-[var(--accent)]" />
+                    <span>复制站长邮箱先对脑洞</span>
+                  </>
+                ) : (
+                  <>
+                    <KeyRound className="h-3.5 w-3.5 text-[var(--accent)]" />
+                    <span>已有 12 位码去激活</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
