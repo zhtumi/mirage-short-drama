@@ -39,8 +39,8 @@ interface MemberDrawerProps {
 const DEMO_PERSONAS: { tier: TierId; label: string; hint: string }[] = [
   { tier: 'free', label: '普通访客', hint: '看第 1 集完整试看、体验互动剧场第 1 幕' },
   { tier: 'lightkeeper', label: '月度会员 (¥30)', hint: '解锁过往全集 + 当月 4 集纯净高清完整版' },
-  { tier: 'companion', label: '剧场大会员 (¥68)', hint: '提前看 2 集新剧 + 废片原图 + 反转投票 + 隐藏结局' },
-  { tier: 'coproducer', label: '超前出品 (¥98)', hint: '提前看最多 4 集存稿 + 片尾署名 + 脑洞提案 + AI 剧本工具' },
+  { tier: 'companion', label: '剧场大会员 (¥68)', hint: '提前看 2 集 + 每月送 1 张自选券 + 废片/投票/隐藏结局' },
+  { tier: 'coproducer', label: '超前出品 (¥98)', hint: '提前看最多 4 集存稿 + 每月送 2 张自选券 + 提案 + AI 剧本工具' },
 ];
 
 export function MemberDrawer({
@@ -481,14 +481,14 @@ export function MemberDrawer({
                   >
                     <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--text)]">
                       <KeyRound className="h-3.5 w-3.5 text-[var(--accent)]" />
-                      <span>核销会员码 或 月度作品解锁卡 / 活动赠卡</span>
+                      <span>核销会员码 / ¥40 放映次卡 / 活动赠卡</span>
                     </div>
                     <div className="mt-2.5 flex gap-2">
                       <input
                         type="text"
                         value={quickCode}
                         onChange={(e) => setQuickCode(e.target.value.toUpperCase())}
-                        placeholder="如：APP-COMP-XXXX 或 VOL-2611-XXXX"
+                        placeholder="如：TKT-4-XXXX 或 APP-COMP-XXXX"
                         className="flex-1 rounded-xl border px-3 py-2 font-mono-archive text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
                         style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-card)' }}
                       />
@@ -503,6 +503,30 @@ export function MemberDrawer({
                     </div>
                     {error && <div className="mt-2 text-[11px] text-red-400">{error}</div>}
                   </form>
+
+                  {/* Flex Screening Ticket Balance */}
+                  <div
+                    className="flex items-center justify-between gap-3 rounded-2xl border p-4"
+                    style={{
+                      borderColor: 'var(--accent-border)',
+                      backgroundColor: 'var(--accent-soft)',
+                    }}
+                  >
+                    <div>
+                      <div className="text-xs font-medium text-[var(--text)]">
+                        随心放映券余额（永不过期 · 自选解锁）
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                        点击站内任意锁定月卷，消耗 1 张券即可永久绑号
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <div className="font-mono-archive text-2xl font-semibold text-[var(--accent)]">
+                        {Number(user.tickets || 0)}
+                        <span className="ml-1 text-xs font-normal text-[var(--text-muted)]">张</span>
+                      </div>
+                    </div>
+                  </div>
 
                   {/* Permanently Unlocked Monthly Volumes Shelf */}
                   <div

@@ -10,6 +10,7 @@ import {
   Play,
   Shield,
   Sparkles,
+  Ticket,
   X,
 } from 'lucide-react';
 import type { ArchiveWork, CurrentUser, TierId } from '../types/site';
@@ -21,6 +22,7 @@ interface WorkScreeningModalProps {
   onClose: () => void;
   onJoinTier: (tierId: Exclude<TierId, 'free'>) => void;
   onOpenRedeem: () => void;
+  onUnlockWithTicket: (workId: string) => Promise<void>;
   onNotify: (msg: string) => void;
 }
 
@@ -30,13 +32,17 @@ export function WorkScreeningModal({
   onClose,
   onJoinTier,
   onOpenRedeem,
+  onUnlockWithTicket,
   onNotify,
 }: WorkScreeningModalProps) {
   const [isScreening, setIsScreening] = useState(false);
   const [activeChapter, setActiveChapter] = useState(0);
   const [route, setRoute] = useState<'cnDirect' | 'globalCdn'>('cnDirect');
+  const [usingTicket, setUsingTicket] = useState(false);
 
   if (!work) return null;
+
+  const userTickets = Number(user?.tickets || 0);
 
   const tierMeta = TIER_META[work.minTier];
   const recommendedJoinTier: Exclude<TierId, 'free'> =
@@ -247,6 +253,29 @@ export function WorkScreeningModal({
                   : `当月追更订阅仅 ¥30（比往期单买更优惠），且无自动扣费；如手头已有本卷解锁卡或通行码，也可直接 1 秒激活。`}
               </p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                {user && userTickets > 0 && (
+                  <button
+                    type="button"
+                    disabled={usingTicket}
+                    onClick={async () => {
+                      setUsingTicket(true);
+                      try {
+                        await onUnlockWithTicket(work.id);
+                      } finally {
+                        setUsingTicket(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium transition-transform hover:scale-[1.02] cursor-pointer disabled:opacity-50 sm:text-sm"
+                    style={{ backgroundColor: '#86b892', color: '#0f1711' }}
+                  >
+                    <Ticket className="h-4 w-4" />
+                    <span>
+                      {usingTicket
+                        ? '正在核销放映券...'
+                        : `消耗 1 张放映券 · 永久解锁（余 ${userTickets} 张）`}
+                    </span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -259,8 +288,8 @@ export function WorkScreeningModal({
                   <KeyRound className="h-4 w-4" />
                   <span>
                     {work.accessMode === 'archive-pack'
-                      ? '输入月度解锁卡 / 活动赠卡'
-                      : '已有通行码 / 解锁卡去激活'}
+                      ? '核销次卡 / 月度解锁卡'
+                      : '已有通行码 / 次卡去激活'}
                   </span>
                 </button>
                 <button
@@ -274,7 +303,7 @@ export function WorkScreeningModal({
                   <Flame className="h-4 w-4 text-[#ebb973]" />
                   <span>
                     {work.accessMode === 'archive-pack'
-                      ? '加入会员享半价补票'
+                      ? '加入会员享半价 / 领次卡'
                       : `以「${tierMeta.name}」身份订阅`}
                   </span>
                 </button>

@@ -10,16 +10,17 @@ interface WorksArchiveProps {
 }
 
 const VOLUME_FILTERS = [
-  { id: 'all', zh: '全部月卷', en: 'All Volumes' },
-  { id: 'monthly-window', zh: '当月热更', en: 'Active Month' },
-  { id: 'early-vault', zh: '超前存稿', en: 'Early Vault' },
-  { id: 'archive-pack', zh: '往期月卷 & 典藏', en: 'Past Archives' },
-  { id: 'free-pilot', zh: '免费试看', en: 'Free Pilot' },
+  { id: 'all', zh: '全部月卷', en: 'All Volumes', ja: '全巻' },
+  { id: 'monthly-window', zh: '当月热更', en: 'Active Month', ja: '今月の新作' },
+  { id: 'early-vault', zh: '超前存稿', en: 'Early Vault', ja: '先行公開' },
+  { id: 'archive-pack', zh: '往期月卷 & 典藏', en: 'Past Archives', ja: '過去アーカイブ' },
+  { id: 'free-pilot', zh: '免费试看', en: 'Free Pilot', ja: '無料お試し' },
 ] as const;
 
 export function WorksArchive({ works, lang, onSelectWork }: WorksArchiveProps) {
   const [activeFilter, setActiveFilter] = useState<(typeof VOLUME_FILTERS)[number]['id']>('all');
   const isEn = lang === 'en';
+  const isJa = lang === 'ja';
 
   const filtered =
     activeFilter === 'all'
@@ -37,12 +38,18 @@ export function WorksArchive({ works, lang, onSelectWork }: WorksArchiveProps) {
               02 · MONTHLY VOLUMES & ARCHIVE VAULT
             </div>
             <h2 className="mt-2.5 font-serif-editorial text-2xl font-semibold text-[var(--text)] sm:text-3xl">
-              {isEn ? 'Monthly 9:16 AI Short Drama Volumes' : '按月归档 · 9:16 竖屏脑洞放映室'}
+              {isJa
+                ? '月別アーカイブ · 9:16 縦型AIショートドラマ劇場'
+                : isEn
+                  ? 'Monthly 9:16 AI Short Drama Volumes'
+                  : '按月归档 · 9:16 竖屏脑洞放映室'}
             </h2>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-[var(--text-secondary)]">
-              {isEn
-                ? 'Organized by monthly 4-episode volumes. Subscribe live for the lowest price, or permanently unlock past months via Volume Unlock Cards & promo gift cards.'
-                : '作品按「月度卷（每月 4 集）」清晰归档：当月订阅最划算，有事休刊绝不白扣费；错过的往期月卷支持会员半价补票或凭活动赠卡永久绑定账号。'}
+              {isJa
+                ? '月4本のボリューム単位で管理。今月の新作は月額プランがお得、見逃した過去回や好きな作品は「4回セレクト券（無期限）」でいつでも永久解放できます。'
+                : isEn
+                  ? 'Organized by monthly 4-episode volumes. Subscribe live for the lowest price, or permanently unlock any favorite episode/volume via Flex 4-Ticket Passes.'
+                  : '作品按「月度卷（每月 4 集）」清晰归档：当月订阅最划算，有事休刊绝不白扣费；错过的往期月卷支持会员半价补票或用随心放映券永久解锁。'}
             </p>
           </div>
 
@@ -69,7 +76,7 @@ export function WorksArchive({ works, lang, onSelectWork }: WorksArchiveProps) {
                         }
                   }
                 >
-                  {isEn ? f.en : f.zh}
+                  {isJa ? f.ja : isEn ? f.en : f.zh}
                 </button>
               );
             })}

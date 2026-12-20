@@ -30,6 +30,7 @@ export function HeroSection({
 }: HeroSectionProps) {
   const isPatron = Boolean(user && user.tier !== 'free');
   const isEn = lang === 'en';
+  const isJa = lang === 'ja';
 
   return (
     <section id="top" className="relative overflow-hidden pt-12 pb-16 sm:pt-16 sm:pb-24">
@@ -58,11 +59,15 @@ export function HeroSection({
             </div>
 
             <h1 className="font-serif-editorial text-3xl leading-[1.28] font-semibold tracking-tight text-[var(--text)] sm:text-4xl lg:text-[42px]">
-              {isEn ? site.headlineEn || site.headline : site.headline}
+              {isJa ? site.headlineJa || site.headline : isEn ? site.headlineEn || site.headline : site.headline}
             </h1>
 
             <p className="mt-5 max-w-xl text-[15px] leading-[1.85] text-[var(--text-secondary)]">
-              {isEn ? site.subheadlineEn || site.subheadline : site.subheadline}
+              {isJa
+                ? site.subheadlineJa || site.subheadline
+                : isEn
+                  ? site.subheadlineEn || site.subheadline
+                  : site.subheadline}
             </p>
 
             {/* Creator identity + global direct-access & compliance trust pill */}
@@ -98,12 +103,30 @@ export function HeroSection({
               >
                 <span className="inline-flex items-center gap-1 text-[var(--sage)]">
                   <ShieldCheck className="h-3.5 w-3.5" />
-                  <span>{isEn ? '100% Original · Adult SFW Fiction' : '100% 原创成年 SFW 虚构'}</span>
+                  <span>
+                    {isJa
+                      ? '100%オリジナル成人SFW'
+                      : isEn
+                        ? '100% Original · Adult SFW'
+                        : '100% 原创成年 SFW 虚构'}
+                  </span>
                 </span>
                 <span>•</span>
-                <span>{isEn ? 'Direct Access (No VPN)' : '海外节点 · 国内免梯子直连'}</span>
+                <span>
+                  {isJa
+                    ? '中/英/日3言語吹替・字幕'
+                    : isEn
+                      ? 'CN / EN / JP Audio & Subs'
+                      : '中 / 英 / 日三语配音字幕'}
+                </span>
                 <span>•</span>
-                <span>{isEn ? 'Alipay / WeChat / Global Cards' : '支持支付宝 · 微信 · 国际卡'}</span>
+                <span>
+                  {isJa
+                    ? '海外決済：UniFans対応'
+                    : isEn
+                      ? 'Global: UniFans · CN: WeChat/Alipay'
+                      : '国内微信支付宝 · 海外 UniFans'}
+                </span>
               </div>
             </div>
 
@@ -118,12 +141,16 @@ export function HeroSection({
                 <Flame className="h-4 w-4" />
                 <span>
                   {isPatron
-                    ? isEn
-                      ? 'Manage My Patron Pass'
-                      : '管理 / 续期我的通行证'
-                    : isEn
-                      ? 'Become a Patron'
-                      : '成为赞助人 · 支持原创剧场'}
+                    ? isJa
+                      ? '会員パス・回数券を管理'
+                      : isEn
+                        ? 'Manage Pass & Tickets'
+                        : '管理我的通行证与放映券'
+                    : isJa
+                      ? '月額パス・4回券を見る'
+                      : isEn
+                        ? 'Monthly Pass & $6 Tickets'
+                        : '成为会员 / 领 ¥40 随心次卡'}
                 </span>
                 <ArrowDownRight className="h-4 w-4" />
               </button>
@@ -135,7 +162,9 @@ export function HeroSection({
                 style={{ borderColor: 'var(--border-strong)' }}
               >
                 <Play className="h-3.5 w-3.5 fill-current text-[var(--accent)]" />
-                <span>{isEn ? 'Watch Free Full Pilot' : '免费试看第 1 集完整版'}</span>
+                <span>
+                  {isJa ? '第1話フル無料試写' : isEn ? 'Watch Free Full Pilot' : '免费试看第 1 集完整版'}
+                </span>
               </button>
 
               <button
@@ -143,7 +172,7 @@ export function HeroSection({
                 onClick={onOpenRedeem}
                 className="text-xs text-[var(--text-muted)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:text-[var(--accent)] cursor-pointer"
               >
-                {isEn ? 'Redeem Pass Code' : '已有 12 位通行码？'}
+                {isJa ? '12桁パス・回数券を使う' : isEn ? 'Redeem Pass / Ticket Code' : '核销通行码 / 放映次卡'}
               </button>
             </div>
 
@@ -181,7 +210,7 @@ export function HeroSection({
 
                 <div className="absolute top-3.5 left-3.5 flex items-center gap-2 rounded-full bg-black/55 px-3 py-1 font-mono-archive text-[11px] text-[#f2ece1] backdrop-blur-md">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#d9a45b]" />
-                  <span>9:16 VERTICAL AI DRAMA · 4 EPS / MO</span>
+                  <span>CN / EN / JP · 8 MIN EPISODES · 4 / MO</span>
                 </div>
 
                 <div className="absolute inset-x-4 bottom-4">

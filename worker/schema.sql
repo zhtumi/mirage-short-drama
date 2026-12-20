@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS users (
   expires_at TEXT,
   joined_at TEXT NOT NULL,
   patron_message TEXT NOT NULL DEFAULT '',
+  tickets INTEGER NOT NULL DEFAULT 0,
   role TEXT NOT NULL DEFAULT 'member',
   created_at TEXT NOT NULL
 );
@@ -56,6 +57,7 @@ CREATE TABLE IF NOT EXISTS redeem_codes (
   tier_id TEXT NOT NULL,
   volume_id TEXT,
   volume_label TEXT,
+  ticket_count INTEGER NOT NULL DEFAULT 0,
   duration_days INTEGER NOT NULL DEFAULT 30,
   note TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'active',

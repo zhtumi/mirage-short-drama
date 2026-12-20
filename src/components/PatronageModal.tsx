@@ -11,6 +11,7 @@ import {
 import type {
   BillingCycle,
   CurrentUser,
+  Lang,
   PaymentConfig,
   TierDefinition,
   TierId,
@@ -19,6 +20,7 @@ import { TIER_META } from '../lib/tiers';
 
 interface PatronageModalProps {
   open: boolean;
+  lang: Lang;
   initialMode: 'checkout' | 'redeem';
   initialTierId: Exclude<TierId, 'free'>;
   initialBillingCycle: BillingCycle;
@@ -49,10 +51,12 @@ interface PatronageModalProps {
   }) => Promise<{
     orderId: string;
     code: string;
-    grantType?: 'membership' | 'volume';
+    grantType?: 'membership' | 'volume' | 'tickets';
     tierId: Exclude<TierId, 'free'>;
     volumeId?: string;
     volumeLabel?: string;
+    ticketCount?: number;
+    totalTickets?: number;
     durationDays: number;
     expiresAt: string | null;
   }>;
@@ -61,6 +65,7 @@ interface PatronageModalProps {
 
 export function PatronageModal({
   open,
+  lang,
   initialMode,
   initialTierId,
   initialBillingCycle,
@@ -94,6 +99,7 @@ export function PatronageModal({
     expiresAt?: string | null;
     tierName: string;
     isVolume?: boolean;
+    isTickets?: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -101,8 +107,12 @@ export function PatronageModal({
     setModalTab(initialMode);
     setTierId(initialTierId);
     setBillingCycle(initialBillingCycle);
-    setChannelId(paymentConfig.channels.find((c) => c.enabled)?.id || 'weidian');
-    setPaymentMethod('微信支付');
+    const defaultGlobal =
+      lang !== 'zh'
+        ? paymentConfig.channels.find((c) => c.id === 'unifans' && c.enabled)?.id
+        : undefined;
+    setChannelId(defaultGlobal || paymentConfig.channels.find((c) => c.enabled)?.id || 'weidian');
+    setPaymentMethod(lang !== 'zh' ? 'UniFans Global' : '微信支付');
     setName(user?.name || '');
     setEmail(user?.email || '');
     setMessage(user?.patronMessage || '');
@@ -111,7 +121,7 @@ export function PatronageModal({
     setRedirectInfo(null);
     setConfirmed(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, initialMode, initialTierId, initialBillingCycle]);
+  }, [open, initialMode, initialTierId, initialBillingCycle, lang]);
 
   if (!open) return null;
 
@@ -171,7 +181,15 @@ export function PatronageModal({
         email: email.trim() || undefined,
         name: name.trim() || undefined,
       });
-      if (receipt.grantType === 'volume') {
+      if (receipt.grantType === 'tickets') {
+        setConfirmed({
+          orderId: receipt.orderId,
+          label: `+${receipt.ticketCount || 4} 张永久放映券 · 当前余额 ${receipt.totalTickets ?? receipt.ticketCount ?? 4} 张`,
+          expiresAt: null,
+          tierName: '随心放映次卡已到账',
+          isTickets: true,
+        });
+      } else if (receipt.grantType === 'volume') {
         setConfirmed({
           orderId: receipt.orderId,
           label: `月度解锁卡 ${receipt.code} · 永久有效`,
@@ -224,17 +242,26 @@ export function PatronageModal({
               <CheckCircle2 className="h-6 w-6" />
             </div>
             <div className="mt-4 font-mono-archive text-xs tracking-widest text-[var(--accent)] uppercase">
-              {confirmed.isVolume ? 'VOLUME UNLOCKED · 永久入库' : 'PASS ACTIVATED'} · {confirmed.orderId}
+              {confirmed.isTickets
+                ? 'TICKETS CREDITED · 放映券已到账'
+                : confirmed.isVolume
+                  ? 'VOLUME UNLOCKED · 永久入库'
+                  : 'PASS ACTIVATED'}{' '}
+              · {confirmed.orderId}
             </div>
             <h3 className="mt-2 font-serif-editorial text-2xl font-semibold text-[var(--text)]">
-              {confirmed.isVolume
-                ? `「${confirmed.tierName}」已永久绑定你的账号`
-                : `欢迎成为「${confirmed.tierName}」，通行证已激活`}
+              {confirmed.isTickets
+                ? confirmed.tierName
+                : confirmed.isVolume
+                  ? `「${confirmed.tierName}」已永久绑定你的账号`
+                  : `欢迎成为「${confirmed.tierName}」，通行证已激活`}
             </h3>
             <p className="mt-2.5 text-sm leading-relaxed text-[var(--text-secondary)]">
-              {confirmed.isVolume
-                ? '本卷作品已永久存入你的通行证档案库——即使未来暂停月度订阅，也依然可以随时跨设备回看与下载！'
-                : '当月热更 4 集完整正片、往期月卷会员折扣与对应互动/工具权益已立即为你解锁！'}
+              {confirmed.isTickets
+                ? '放映券永不过期！现在回到剧场，点击任意锁定的剧集或往期月卷，点「消耗 1 张放映券」即可永久解锁入库！'
+                : confirmed.isVolume
+                  ? '本卷作品已永久存入你的通行证档案库——即使未来暂停月度订阅，也依然可以随时跨设备回看与下载！'
+                  : '当月热更 4 集完整正片、自选放映券与对应互动/工具权益已立即为你解锁！'}
             </p>
 
             <div className="patron-card-surface mx-auto mt-6 max-w-sm rounded-2xl p-5 text-left">
@@ -337,16 +364,16 @@ export function PatronageModal({
             {modalTab === 'redeem' ? (
               <form onSubmit={handleRedeem} className="mt-5 space-y-4">
                 <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-                  支持同时核销两种卡片：① <strong>会员时长通行码</strong>（如 <code className="font-mono-archive text-[var(--accent)]">APP-COMP-XXXX</code>）与 ② <strong>往期月度解锁卡 / 活动赠卡</strong>（如 <code className="font-mono-archive text-[var(--accent)]">VOL-2611-XXXX</code>，永久绑定账号不过期）。
+                  支持核销全部 3 种 12 位码：① <strong>会员码</strong>（<code className="font-mono-archive text-[var(--accent)]">APP-COMP-XXXX</code>）② <strong>¥40 随心 4 次放映卡</strong>（<code className="font-mono-archive text-[var(--accent)]">TKT-4-XXXX</code>，永不过期自选解锁）③ <strong>指定月卷/活动赠卡</strong>（<code className="font-mono-archive text-[var(--accent)]">VOL-2611-XXXX</code>）。
                   {allowDemoControls && (
                     <>
-                      （体验点：
+                      （体验：
                       <button
                         type="button"
-                        onClick={() => setRedeemCode('APP-COMP-2026')}
+                        onClick={() => setRedeemCode('TKT-4-DEMO')}
                         className="mx-1 font-mono-archive text-[var(--accent)] underline cursor-pointer"
                       >
-                        APP-COMP-2026
+                        TKT-4-DEMO
                       </button>
                       /
                       <button
@@ -363,14 +390,14 @@ export function PatronageModal({
 
                 <div>
                   <label className="mb-1 block text-xs text-[var(--text-secondary)]">
-                    12 位通行码 / 月度解锁卡（含活动赠卡）
+                    12 位会员码 / 放映次卡 / 活动赠卡
                   </label>
                   <input
                     type="text"
                     required
                     value={redeemCode}
                     onChange={(e) => setRedeemCode(e.target.value.toUpperCase())}
-                    placeholder="如：APP-COMP-XXXX 或 VOL-2611-XXXX"
+                    placeholder="如：TKT-4-XXXX / APP-COMP-XXXX / VOL-2611-XXXX"
                     className="w-full rounded-xl border px-3.5 py-2.5 font-mono-archive text-sm tracking-wider text-[var(--text)] outline-none focus:border-[var(--accent)]"
                     style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-elevated)' }}
                   />

@@ -29,6 +29,7 @@ interface UserRow {
   expires_at: string | null;
   joined_at: string;
   patron_message: string;
+  tickets?: number;
   role: string;
   created_at: string;
 }
@@ -303,8 +304,8 @@ async function ensureSeeded(db: D1Database): Promise<void> {
     stmts.push(
       db
         .prepare(
-          `INSERT OR IGNORE INTO redeem_codes (code, grant_type, tier_id, volume_id, volume_label, duration_days, note, status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?)`,
+          `INSERT OR IGNORE INTO redeem_codes (code, grant_type, tier_id, volume_id, volume_label, ticket_count, duration_days, note, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`,
     )
     .bind(
       rc.code,
@@ -312,6 +313,7 @@ async function ensureSeeded(db: D1Database): Promise<void> {
       rc.tierId || 'companion',
       rc.volumeId || null,
       rc.volumeLabel || null,
+      rc.ticketCount ?? 0,
       rc.durationDays ?? 30,
       rc.note,
       now,
@@ -471,12 +473,16 @@ async function grantMembershipD1(
   const wallMsg =
     nextMessage || existingWall?.message || '支持《附身 APP》与脑洞短剧持续更新，帮 UP 主回血 AI 算力！';
 
+  const bonusTicketsPerMonth = opts.tierId === 'coproducer' ? 2 : opts.tierId === 'companion' ? 1 : 0;
+  const bonusTickets =
+    bonusTicketsPerMonth > 0 ? Math.max(1, Math.round(days / 30)) * bonusTicketsPerMonth : 0;
+
   await db.batch([
     db
       .prepare(
-        `UPDATE users SET name = ?, tier = ?, billing_cycle = ?, member_no = ?, expires_at = ?, patron_message = ? WHERE id = ?`,
+        `UPDATE users SET name = ?, tier = ?, billing_cycle = ?, member_no = ?, expires_at = ?, patron_message = ?, tickets = COALESCE(tickets, 0) + ? WHERE id = ?`,
       )
-      .bind(updatedName, opts.tierId, billingCycle, memberNo, nextExpiresAt, nextMessage, user.id),
+      .bind(updatedName, opts.tierId, billingCycle, memberNo, nextExpiresAt, nextMessage, bonusTickets, user.id),
     db
       .prepare(
         `INSERT INTO orders (id, external_id, user_id, email, provider, payment_method, tier_id, billing_cycle, duration_days, amount_cny, currency, status, label, created_at)
@@ -710,6 +716,7 @@ async function buildBootstrapPayload(
         isCurrent: s.token === currentToken,
       })),
       ownedVolumes: ownedVolRows.results,
+      tickets: Number(user.tickets || 0),
     };
   }
 
@@ -1068,6 +1075,7 @@ export default {
             tier_id: string;
             volume_id?: string | null;
             volume_label?: string | null;
+            ticket_count?: number;
             duration_days: number;
             note?: string;
             status: string;
@@ -1076,13 +1084,13 @@ export default {
           return json(
             {
               error: adminPinRequired
-                ? '通行码/解锁卡不存在，请核对拼写是否正确'
-                : '通行码不存在，请核对拼写（可试 APP-COMP-2026 或 VOL-2611-DEMO）',
+                ? '通行码/次卡不存在，请核对拼写是否正确'
+                : '通行码不存在，请核对拼写（可试 APP-COMP-2026 / TKT-4-DEMO / VOL-2611-GIFT）',
             },
             400,
           );
         }
-        if (codeRow.status !== 'active') return json({ error: '该通行码/解锁卡已被核销或已作废' }, 400);
+        if (codeRow.status !== 'active') return json({ error: '该通行码/次卡已被核销或已作废' }, 400);
 
         const token = getToken(request);
         const currentUser = await getCurrentUser(db, request);
@@ -1105,7 +1113,77 @@ export default {
           return json({ error: '该通行码刚刚已被使用，请勿重复提交' }, 409);
         }
 
-        const grantType = codeRow.grant_type === 'volume' || codeRow.volume_id ? 'volume' : 'membership';
+        const grantType =
+          codeRow.grant_type === 'tickets' || Number(codeRow.ticket_count || 0) > 0
+            ? 'tickets'
+            : codeRow.grant_type === 'volume' || codeRow.volume_id
+              ? 'volume'
+              : 'membership';
+
+        if (grantType === 'tickets') {
+          let targetUser: UserRow | null = currentUser;
+          if (!targetUser) {
+            targetUser = await db.prepare('SELECT * FROM users WHERE email = ?').bind(cleanEmail).first<UserRow>();
+          }
+          if (!targetUser) {
+            const newId = `u-${randomHex(5)}`;
+            const cleanName = String(body.name || '').trim() || cleanEmail.split('@')[0];
+            const randHash = await hashPassword(randomHex(12));
+            await db
+              .prepare(
+                `INSERT INTO users (id, email, name, password_hash, tier, billing_cycle, member_no, expires_at, joined_at, patron_message, tickets, role, created_at)
+                 VALUES (?, ?, ?, ?, 'free', 'monthly', NULL, NULL, ?, '', 0, 'member', ?)`,
+              )
+              .bind(newId, cleanEmail, cleanName, randHash, now.slice(0, 10), now)
+              .run();
+            targetUser = (await db.prepare('SELECT * FROM users WHERE id = ?').bind(newId).first<UserRow>())!;
+          }
+
+          const addTickets = Math.max(1, Number(codeRow.ticket_count || 4));
+          const orderId = `TKT-${Date.now().toString(36).toUpperCase()}-${randomHex(2).toUpperCase()}`;
+
+          await db.batch([
+            db
+              .prepare('UPDATE users SET tickets = COALESCE(tickets, 0) + ? WHERE id = ?')
+              .bind(addTickets, targetUser.id),
+            db
+              .prepare(
+                `INSERT INTO orders (id, external_id, user_id, email, provider, payment_method, tier_id, billing_cycle, duration_days, amount_cny, currency, status, label, created_at)
+                 VALUES (?, ?, ?, ?, 'ticket-card', '随心放映次卡', 'tickets', 'permanent', 0, 0, 'CNY', 'confirmed', ?, ?)`,
+              )
+              .bind(orderId, `REDEEM-${cleanCode}`, targetUser.id, targetUser.email, `充入 ${addTickets} 张永久放映券 (${cleanCode})`, now),
+            db
+              .prepare('UPDATE redeem_codes SET redeemed_by_user_id = ? WHERE code = ?')
+              .bind(targetUser.id, cleanCode),
+          ]);
+
+          const refreshedUser = (await db.prepare('SELECT * FROM users WHERE id = ?').bind(targetUser.id).first<UserRow>())!;
+          let activeToken = token;
+          if (!activeToken || !currentUser || currentUser.id !== refreshedUser.id) {
+            const s = await createSessionWithDeviceLimit(
+              db,
+              refreshedUser.id,
+              request.headers.get('user-agent') || '',
+              maxDevices,
+            );
+            activeToken = s.token;
+          }
+          return json({
+            ok: true,
+            token: activeToken,
+            receipt: {
+              orderId,
+              code: cleanCode,
+              grantType: 'tickets',
+              tierId: 'lightkeeper',
+              ticketCount: addTickets,
+              totalTickets: Number(refreshedUser.tickets || 0),
+              durationDays: 0,
+              expiresAt: null,
+            },
+            bootstrap: await buildBootstrapPayload(db, refreshedUser, activeToken, maxDevices, adminPinRequired),
+          });
+        }
 
         if (grantType === 'volume' && codeRow.volume_id) {
           let targetUser: UserRow | null = currentUser;
@@ -1226,6 +1304,70 @@ export default {
             expiresAt: result.expiresAt,
           },
           bootstrap: await buildBootstrapPayload(db, result.user, activeToken, maxDevices, adminPinRequired),
+        });
+      }
+
+      const unlockTicketMatch = pathname.match(/^\/api\/works\/([^/]+)\/unlock-with-ticket$/);
+      if (unlockTicketMatch && method === 'POST') {
+        const workId = decodeURIComponent(unlockTicketMatch[1]);
+        const token = getToken(request);
+        const user = await getCurrentUser(db, request);
+        if (!user) return json({ error: '请先登录账号后再使用放映券解锁' }, 401);
+
+        const workRow = await db.prepare('SELECT data_json FROM works WHERE id = ?').bind(workId).first<{ data_json: string }>();
+        if (!workRow) return json({ error: '未找到对应的剧集或月度卷册' }, 404);
+        const work = JSON.parse(workRow.data_json);
+        const volumeId = String(work.volumeId || work.id);
+        const volumeLabel = String(work.volumeLabel || work.title);
+
+        const already = await db
+          .prepare('SELECT volume_id FROM user_volumes WHERE user_id = ? AND volume_id = ?')
+          .bind(user.id, volumeId)
+          .first();
+        if (already) {
+          return json({
+            ok: true,
+            alreadyOwned: true,
+            remainingTickets: Number(user.tickets || 0),
+            volumeId,
+            volumeLabel,
+            bootstrap: await buildBootstrapPayload(db, user, token, maxDevices, adminPinRequired),
+          });
+        }
+
+        const deduct = await db
+          .prepare('UPDATE users SET tickets = COALESCE(tickets, 0) - 1 WHERE id = ? AND COALESCE(tickets, 0) >= 1')
+          .bind(user.id)
+          .run();
+        if (!deduct.meta?.changes || deduct.meta.changes < 1) {
+          return json({ error: '放映券余额不足（当前 0 张），请先核销「¥40 随心 4 次放映卡」或活动赠券' }, 400);
+        }
+
+        const now = new Date().toISOString();
+        const orderId = `USE-${Date.now().toString(36).toUpperCase()}-${randomHex(2).toUpperCase()}`;
+        await db.batch([
+          db
+            .prepare(
+              `INSERT INTO user_volumes (user_id, volume_id, volume_label, source, code, unlocked_at)
+               VALUES (?, ?, ?, 'ticket', ?, ?)
+               ON CONFLICT(user_id, volume_id) DO NOTHING`,
+            )
+            .bind(user.id, volumeId, volumeLabel, orderId, now),
+          db
+            .prepare(
+              `INSERT INTO orders (id, external_id, user_id, email, provider, payment_method, tier_id, billing_cycle, duration_days, amount_cny, currency, status, label, created_at)
+               VALUES (?, ?, ?, ?, 'ticket-use', '消耗 1 张放映券', 'tickets', 'permanent', 0, 0, 'CNY', 'confirmed', ?, ?)`,
+            )
+            .bind(orderId, orderId, user.id, user.email, `消耗 1 张放映券永久解锁 · ${volumeLabel}`, now),
+        ]);
+
+        const refreshed = (await db.prepare('SELECT * FROM users WHERE id = ?').bind(user.id).first<UserRow>())!;
+        return json({
+          ok: true,
+          remainingTickets: Number(refreshed.tickets || 0),
+          volumeId,
+          volumeLabel,
+          bootstrap: await buildBootstrapPayload(db, refreshed, token, maxDevices, adminPinRequired),
         });
       }
 
@@ -1385,7 +1527,7 @@ export default {
           const [codesRes, ordersRes] = await Promise.all([
             db
               .prepare(
-                `SELECT code, COALESCE(grant_type, 'membership') AS grantType, tier_id AS tierId, volume_id AS volumeId, volume_label AS volumeLabel, duration_days AS durationDays, note, status, created_at AS createdAt, redeemed_by_email AS redeemedByEmail, redeemed_at AS redeemedAt
+                `SELECT code, COALESCE(grant_type, 'membership') AS grantType, tier_id AS tierId, volume_id AS volumeId, volume_label AS volumeLabel, COALESCE(ticket_count, 0) AS ticketCount, duration_days AS durationDays, note, status, created_at AS createdAt, redeemed_by_email AS redeemedByEmail, redeemed_at AS redeemedAt
                  FROM redeem_codes ORDER BY created_at DESC LIMIT 80`,
               )
               .all(),
@@ -1439,9 +1581,46 @@ export default {
 
         if (pathname === '/api/admin/codes/generate' && method === 'POST') {
           const body = await readJsonBody(request);
-          const grantType = body.grantType === 'volume' ? 'volume' : 'membership';
+          const grantType =
+            body.grantType === 'tickets'
+              ? 'tickets'
+              : body.grantType === 'volume'
+                ? 'volume'
+                : 'membership';
           const safeCount = Math.min(50, Math.max(1, Number(body.count) || 5));
           const now = new Date().toISOString();
+
+          if (grantType === 'tickets') {
+            const ticketCount = Math.min(50, Math.max(1, Number(body.ticketCount) || 4));
+            const note = String(body.note || '').trim() || `随心放映次卡 · ${ticketCount} 张通用券`;
+            const created: any[] = [];
+            const stmts: D1PreparedStatement[] = [];
+            for (let i = 0; i < safeCount; i++) {
+              const code = `TKT-${ticketCount}-${randomHex(3).toUpperCase().slice(0, 5)}`;
+              stmts.push(
+                db
+                  .prepare(
+                    `INSERT INTO redeem_codes (code, grant_type, tier_id, volume_id, volume_label, ticket_count, duration_days, note, status, created_at)
+                     VALUES (?, 'tickets', 'tickets', NULL, NULL, ?, 0, ?, 'active', ?)`,
+                  )
+                  .bind(code, ticketCount, note, now),
+              );
+              created.push({
+                code,
+                grantType: 'tickets',
+                tierId: 'tickets',
+                volumeId: null,
+                volumeLabel: null,
+                ticketCount,
+                durationDays: 0,
+                note,
+                status: 'active',
+                createdAt: now,
+              });
+            }
+            await db.batch(stmts);
+            return json({ ok: true, created });
+          }
 
           if (grantType === 'volume') {
             const rawVolId = String(body.volumeId || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '');

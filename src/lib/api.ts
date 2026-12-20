@@ -186,10 +186,12 @@ export const api = {
       receipt: {
         orderId: string;
         code: string;
-        grantType?: 'membership' | 'volume';
+        grantType?: 'membership' | 'volume' | 'tickets';
         tierId: Exclude<TierId, 'free'>;
         volumeId?: string;
         volumeLabel?: string;
+        ticketCount?: number;
+        totalTickets?: number;
         durationDays: number;
         expiresAt: string | null;
       };
@@ -200,6 +202,21 @@ export const api = {
     });
     if (res.token) setStoredToken(res.token);
     return res;
+  },
+
+  unlockWorkWithTicket: async (workId: string) => {
+    if (useStaticMode) return staticEngine.unlockWorkWithTicket(workId);
+    return request<{
+      ok: boolean;
+      alreadyOwned?: boolean;
+      remainingTickets: number;
+      volumeId: string;
+      volumeLabel: string;
+      bootstrap: BootstrapPayload;
+    }>(`/api/works/${encodeURIComponent(workId)}/unlock-with-ticket`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
   },
 
   cancelMembership: async () => {
@@ -291,10 +308,11 @@ export const api = {
   },
 
   adminGenerateCodes: async (payload: {
-    grantType?: 'membership' | 'volume';
+    grantType?: 'membership' | 'volume' | 'tickets';
     tierId?: Exclude<TierId, 'free'>;
     volumeId?: string;
     volumeLabel?: string;
+    ticketCount?: number;
     durationDays?: number;
     count: number;
     note?: string;

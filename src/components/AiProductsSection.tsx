@@ -56,6 +56,7 @@ export function AiProductsSection({
   const [demoProduct, setDemoProduct] = useState<AiProduct | null>(null);
   const [nodeKey, setNodeKey] = useState<keyof typeof DEMO_NODES>('start');
   const isEn = lang === 'en';
+  const isJa = lang === 'ja';
 
   const handleAction = (product: AiProduct) => {
     if (!product.unlocked) {
@@ -87,12 +88,18 @@ export function AiProductsSection({
               <span>03 · AI LAB & INTERACTIVE PRODUCTS</span>
             </div>
             <h2 className="mt-2.5 font-serif-editorial text-2xl font-semibold text-[var(--text)] sm:text-3xl">
-              {isEn ? 'Original AI Products & Interactive Lab' : 'AI 实验产品与互动工坊'}
+              {isJa
+                ? 'オリジナルAIツール & インタラクティブ工房'
+                : isEn
+                  ? 'Original AI Products & Interactive Lab'
+                  : 'AI 实验产品与互动工坊'}
             </h2>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
-              {isEn
-                ? 'Beyond short films, patronage also sustains our original interactive story engines, local consistency pipelines, and soundscape tools.'
-                : '除了独立 AI 短片，赞助同样用于持续迭代我们的原创互动叙事引擎、角色一致性工作流套件与心理声景工具——看片之外，也能亲手玩、拿去用。'}
+              {isJa
+                ? 'AIドラマ本編だけでなく、自作マルチエージェント脚本ツール、Web分岐アドベンチャー、キャラクター一貫性ワークフローもサポーター限定で継続提供しています。'
+                : isEn
+                  ? 'Beyond short films, patronage also sustains our original interactive story engines, local consistency pipelines, and soundscape tools.'
+                  : '除了独立 AI 短片，赞助同样用于持续迭代我们的原创互动叙事引擎、角色一致性工作流套件与心理声景工具——看片之外，也能亲手玩、拿去用。'}
             </p>
           </div>
         </div>

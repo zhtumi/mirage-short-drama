@@ -1,6 +1,6 @@
 export type TierId = 'free' | 'lightkeeper' | 'companion' | 'coproducer';
 export type BillingCycle = 'monthly' | 'quarterly' | 'yearly';
-export type Lang = 'zh' | 'en';
+export type Lang = 'zh' | 'en' | 'ja';
 
 export interface SocialLink {
   label: string;
@@ -23,6 +23,7 @@ export interface PaymentChannel {
   id: 'paddle' | 'unifans' | 'lemonsqueezy' | string;
   name: string;
   enName: string;
+  region?: 'cn' | 'global';
   methods: string[];
   recommendedFor: string;
   enabled: boolean;
@@ -49,13 +50,17 @@ export interface SiteConfig {
   statusBadge: string;
   headline: string;
   headlineEn?: string;
+  headlineJa?: string;
   subheadline: string;
   subheadlineEn?: string;
+  subheadlineJa?: string;
   manifestoTitle: string;
   manifestoTitleEn?: string;
+  manifestoTitleJa?: string;
   manifestoBody: string[];
   complianceNote: string;
   complianceNoteEn?: string;
+  complianceNoteJa?: string;
   email: string;
   supportContact: string;
   socials: SocialLink[];
@@ -84,14 +89,19 @@ export interface TierDefinition {
   id: Exclude<TierId, 'free'>;
   name: string;
   enName: string;
+  jaName?: string;
   monthlyPrice: number;
   quarterlyPrice?: number;
   yearlyPrice: number;
   usdMonthly: number;
   usdQuarterly?: number;
   usdYearly: number;
+  jpyMonthly?: number;
+  jpyQuarterly?: number;
+  jpyYearly?: number;
   tagline: string;
   taglineEn?: string;
+  taglineJa?: string;
   recommended: boolean;
   accent: string;
   badgeText: string;
@@ -264,6 +274,7 @@ export interface CurrentUser {
   history: MemberHistoryItem[];
   sessions: ActiveSession[];
   ownedVolumes?: OwnedVolume[];
+  tickets?: number;
 }
 
 export interface SiteSecurity {
@@ -288,10 +299,11 @@ export interface BootstrapPayload {
 
 export interface AdminRedeemCode {
   code: string;
-  grantType?: 'membership' | 'volume';
-  tierId: Exclude<TierId, 'free'> | 'volume';
+  grantType?: 'membership' | 'volume' | 'tickets';
+  tierId: Exclude<TierId, 'free'> | 'volume' | 'tickets';
   volumeId?: string | null;
   volumeLabel?: string | null;
+  ticketCount?: number;
   durationDays: number;
   note: string;
   status: 'active' | 'redeemed' | 'revoked';

@@ -289,6 +289,7 @@ function buildBootstrapPayload(db, user, currentToken = null) {
       history,
       sessions,
       ownedVolumes,
+      tickets: Number(user.tickets || 0),
     };
   }
 
@@ -612,15 +613,72 @@ app.post('/api/membership/redeem', (req, res) => {
       receipt: {
         orderId: result.orderId,
         code: result.code,
+        grantType: result.grantType || 'membership',
         tierId: result.tierId,
         durationDays: result.durationDays,
         expiresAt: result.expiresAt,
+        volumeId: result.volumeId || null,
+        volumeLabel: result.volumeLabel || null,
+        ticketCount: result.ticketCount || 0,
       },
       bootstrap: buildBootstrapPayload(db, result.user, activeToken),
     });
   } catch (err) {
     res.status(400).json({ error: err.message || '通行码兑换失败' });
   }
+});
+
+// Spend 1 permanent screening ticket to permanently unlock a locked monthly volume
+app.post('/api/works/:id/unlock-with-ticket', (req, res) => {
+  const db = getDb();
+  const token = getToken(req);
+  const user = getCurrentUser(db, req);
+  if (!user) return res.status(401).json({ error: '请先登录后再使用放映券' });
+
+  const row = db.prepare('SELECT data_json FROM works WHERE id = ?').get(req.params.id);
+  if (!row) return res.status(404).json({ error: '未找到该作品月卷' });
+  const work = JSON.parse(row.data_json);
+  const volumeId = work.volumeId || work.id;
+  const volumeLabel = work.volumeLabel || work.title;
+
+  const existing = db
+    .prepare('SELECT volume_id FROM user_volumes WHERE user_id = ? AND volume_id = ?')
+    .get(user.id, volumeId);
+  if (existing) {
+    return res.json({
+      ok: true,
+      alreadyUnlocked: true,
+      remainingTickets: Number(user.tickets || 0),
+      bootstrap: buildBootstrapPayload(db, user, token),
+    });
+  }
+
+  const dec = db
+    .prepare('UPDATE users SET tickets = COALESCE(tickets, 0) - 1 WHERE id = ? AND COALESCE(tickets, 0) >= 1')
+    .run(user.id);
+  if (!dec.changes) {
+    return res.status(400).json({ error: '放映券余额不足（请兑换 ¥40 随心 4 次卡或升级大会员/出品人获取赠券）' });
+  }
+
+  const now = new Date().toISOString();
+  const orderId = `TKU-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+  db.prepare(
+    `INSERT OR IGNORE INTO user_volumes (user_id, volume_id, volume_label, source, code, unlocked_at)
+     VALUES (?, ?, ?, 'ticket-unlock', ?, ?)`,
+  ).run(user.id, volumeId, volumeLabel, orderId, now);
+  db.prepare(
+    `INSERT INTO orders (id, external_id, user_id, email, provider, payment_method, tier_id, billing_cycle, duration_days, amount_cny, currency, status, label, created_at)
+     VALUES (?, ?, ?, ?, 'ticket', '放映券自选解锁', 'free', 'one-time', 0, 0, 'CNY', 'confirmed', ?, ?)`,
+  ).run(orderId, orderId, user.id, user.email, `消耗 1 张放映券 · 永久解锁「${volumeLabel}」`, now);
+
+  const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
+  res.json({
+    ok: true,
+    volumeId,
+    volumeLabel,
+    remainingTickets: Number(updated?.tickets || 0),
+    bootstrap: buildBootstrapPayload(db, updated, token),
+  });
 });
 
 // Pause / cancel membership cleanly
@@ -913,7 +971,7 @@ app.get('/api/admin/overview', (req, res) => {
   const db = getDb();
   const codes = db
     .prepare(
-      `SELECT code, COALESCE(grant_type, 'membership') AS grantType, tier_id AS tierId, volume_id AS volumeId, volume_label AS volumeLabel, duration_days AS durationDays, note, status, created_at AS createdAt, redeemed_by_email AS redeemedByEmail, redeemed_at AS redeemedAt
+      `SELECT code, COALESCE(grant_type, 'membership') AS grantType, tier_id AS tierId, volume_id AS volumeId, volume_label AS volumeLabel, COALESCE(ticket_count, 0) AS ticketCount, duration_days AS durationDays, note, status, created_at AS createdAt, redeemed_by_email AS redeemedByEmail, redeemed_at AS redeemedAt
        FROM redeem_codes ORDER BY created_at DESC LIMIT 60`,
     )
     .all();
@@ -993,11 +1051,12 @@ app.post('/api/admin/codes/generate', (req, res) => {
       tierId = 'companion',
       volumeId = null,
       volumeLabel = null,
+      ticketCount = 4,
       durationDays = 30,
       count = 5,
       note = '',
     } = req.body || {};
-    if (grantType !== 'volume' && !['lightkeeper', 'companion', 'coproducer'].includes(tierId)) {
+    if (grantType !== 'volume' && grantType !== 'tickets' && !['lightkeeper', 'companion', 'coproducer'].includes(tierId)) {
       return res.status(400).json({ error: '无效的会员等级' });
     }
     const created = generateRedeemCodesTx(db, {
@@ -1005,6 +1064,7 @@ app.post('/api/admin/codes/generate', (req, res) => {
       tierId,
       volumeId,
       volumeLabel,
+      ticketCount,
       durationDays,
       count,
       note,

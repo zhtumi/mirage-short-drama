@@ -74,6 +74,7 @@ export function getDb() {
       expires_at TEXT,
       joined_at TEXT NOT NULL,
       patron_message TEXT NOT NULL DEFAULT '',
+      tickets INTEGER NOT NULL DEFAULT 0,
       role TEXT NOT NULL DEFAULT 'member',
       created_at TEXT NOT NULL
     );
@@ -115,6 +116,7 @@ export function getDb() {
       tier_id TEXT NOT NULL,
       volume_id TEXT,
       volume_label TEXT,
+      ticket_count INTEGER NOT NULL DEFAULT 0,
       duration_days INTEGER NOT NULL DEFAULT 30,
       note TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL DEFAULT 'active',
@@ -556,7 +558,7 @@ export function grantMembershipTx(
 
 export function generateRedeemCodesTx(
   db,
-  { grantType = 'membership', tierId = 'companion', volumeId = null, volumeLabel = null, durationDays = 30, count = 5, note = '' },
+  { grantType = 'membership', tierId = 'companion', volumeId = null, volumeLabel = null, ticketCount = 4, durationDays = 30, count = 5, note = '' },
 ) {
   const safeCount = Math.min(50, Math.max(1, Number(count) || 1));
   const now = new Date().toISOString();
@@ -564,7 +566,31 @@ export function generateRedeemCodesTx(
 
   db.exec('BEGIN IMMEDIATE');
   try {
-    if (grantType === 'volume') {
+    if (grantType === 'tickets') {
+      const tc = Math.min(50, Math.max(1, Number(ticketCount) || 4));
+      const stmt = db.prepare(
+        `INSERT INTO redeem_codes (code, grant_type, tier_id, volume_id, volume_label, ticket_count, duration_days, note, status, created_at)
+         VALUES (?, 'tickets', 'tickets', NULL, NULL, ?, 0, ?, 'active', ?)`,
+      );
+      for (let i = 0; i < safeCount; i++) {
+        const rand = crypto.randomBytes(3).toString('hex').toUpperCase().slice(0, 5);
+        const code = `TKT-${tc}-${rand}`;
+        const cleanNote = String(note || '').trim() || `随心放映次卡 · ${tc} 张通用券`;
+        stmt.run(code, tc, cleanNote, now);
+        created.push({
+          code,
+          grantType: 'tickets',
+          tierId: 'tickets',
+          volumeId: null,
+          volumeLabel: null,
+          ticketCount: tc,
+          durationDays: 0,
+          note: cleanNote,
+          status: 'active',
+          createdAt: now,
+        });
+      }
+    } else if (grantType === 'volume') {
       const cleanVol = String(volumeId || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
       if (!cleanVol) throw new Error('请填写月份/卷册编号');
       const vLabel = String(volumeLabel || '').trim() || `${cleanVol} 月度作品卷`;
@@ -639,6 +665,47 @@ export function redeemCodeTx(db, { code, userId, email, name }) {
   }
 
   const now = new Date().toISOString();
+  if (row.grant_type === 'tickets' || Number(row.ticket_count || 0) > 0) {
+    let targetUser = userId ? db.prepare('SELECT * FROM users WHERE id = ?').get(userId) : null;
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!targetUser && cleanEmail) {
+      targetUser = db.prepare('SELECT * FROM users WHERE email = ?').get(cleanEmail);
+    }
+    if (!targetUser) {
+      if (!cleanEmail || !cleanEmail.includes('@')) {
+        throw new Error('请填写绑定邮箱（或先注册登录账号）后再核销');
+      }
+      const newId = `u-${crypto.randomBytes(5).toString('hex')}`;
+      const cleanName = String(name || '').trim() || cleanEmail.split('@')[0];
+      db.prepare(
+        `INSERT INTO users (id, email, name, password_hash, tier, billing_cycle, member_no, expires_at, joined_at, patron_message, tickets, role, created_at)
+         VALUES (?, ?, ?, ?, 'free', 'monthly', NULL, NULL, ?, '', 0, 'member', ?)`,
+      ).run(newId, cleanEmail, cleanName, hashPassword(crypto.randomBytes(12).toString('hex')), now.slice(0, 10), now);
+      targetUser = db.prepare('SELECT * FROM users WHERE id = ?').get(newId);
+    }
+    const add = Math.max(1, Number(row.ticket_count || 4));
+    const orderId = `TKT-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    db.prepare('UPDATE users SET tickets = COALESCE(tickets, 0) + ? WHERE id = ?').run(add, targetUser.id);
+    db.prepare(
+      `INSERT INTO orders (id, external_id, user_id, email, provider, payment_method, tier_id, billing_cycle, duration_days, amount_cny, currency, status, label, created_at)
+       VALUES (?, ?, ?, ?, 'ticket-card', '随心放映次卡', 'tickets', 'permanent', 0, 0, 'CNY', 'confirmed', ?, ?)`,
+    ).run(orderId, `REDEEM-${cleanCode}`, targetUser.id, targetUser.email, `充入 ${add} 张永久放映券 (${cleanCode})`, now);
+    db.prepare(
+      `UPDATE redeem_codes SET status = 'redeemed', redeemed_by_user_id = ?, redeemed_by_email = ?, redeemed_at = ? WHERE code = ?`,
+    ).run(targetUser.id, targetUser.email, now, cleanCode);
+    const refreshed = db.prepare('SELECT * FROM users WHERE id = ?').get(targetUser.id);
+    return {
+      orderId,
+      code: cleanCode,
+      grantType: 'tickets',
+      tierId: 'lightkeeper',
+      ticketCount: add,
+      totalTickets: Number(refreshed.tickets || 0),
+      durationDays: 0,
+      expiresAt: null,
+      user: refreshed,
+    };
+  }
   if (row.grant_type === 'volume' || row.volume_id) {
     let targetUser = userId ? db.prepare('SELECT * FROM users WHERE id = ?').get(userId) : null;
     const cleanEmail = String(email || '').trim().toLowerCase();

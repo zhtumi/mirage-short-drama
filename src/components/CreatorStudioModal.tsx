@@ -119,9 +119,10 @@ export function CreatorStudioModal({
   // Redeem codes & orders
   const [codes, setCodes] = useState<AdminRedeemCode[]>([]);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
-  const [genGrantType, setGenGrantType] = useState<'membership' | 'volume'>('membership');
+  const [genGrantType, setGenGrantType] = useState<'membership' | 'tickets' | 'volume'>('membership');
   const [genTier, setGenTier] = useState<Exclude<TierId, 'free'>>('companion');
   const [genDays, setGenDays] = useState(30);
+  const [genTicketCount, setGenTicketCount] = useState(4);
   const [genVolumeId, setGenVolumeId] = useState('2026-11');
   const [genVolumeLabel, setGenVolumeLabel] = useState('2026年11月卷 (4集完整版)');
   const [genCount, setGenCount] = useState(5);
@@ -278,26 +279,35 @@ export function CreatorStudioModal({
     setSaving(true);
     try {
       const res =
-        genGrantType === 'volume'
+        genGrantType === 'tickets'
           ? await api.adminGenerateCodes({
-              grantType: 'volume',
-              volumeId: genVolumeId.trim(),
-              volumeLabel: genVolumeLabel.trim() || `${genVolumeId.trim()} 月度作品卷`,
+              grantType: 'tickets',
+              ticketCount: genTicketCount,
               count: genCount,
               note: genNote,
             })
-          : await api.adminGenerateCodes({
-              grantType: 'membership',
-              tierId: genTier,
-              durationDays: genDays,
-              count: genCount,
-              note: genNote,
-            });
+          : genGrantType === 'volume'
+            ? await api.adminGenerateCodes({
+                grantType: 'volume',
+                volumeId: genVolumeId.trim(),
+                volumeLabel: genVolumeLabel.trim() || `${genVolumeId.trim()} 月度作品卷`,
+                count: genCount,
+                note: genNote,
+              })
+            : await api.adminGenerateCodes({
+                grantType: 'membership',
+                tierId: genTier,
+                durationDays: genDays,
+                count: genCount,
+                note: genNote,
+              });
       await refreshAdminOverview();
       onNotify(
-        genGrantType === 'volume'
-          ? `已成功批量生成 ${res.created.length} 张「${genVolumeId}」月度永久解锁卡`
-          : `已成功批量生成 ${res.created.length} 个 12 位会员通行码`,
+        genGrantType === 'tickets'
+          ? `已成功批量生成 ${res.created.length} 张「${genTicketCount} 次放映卡」卡密`
+          : genGrantType === 'volume'
+            ? `已成功批量生成 ${res.created.length} 张「${genVolumeId}」月度永久解锁卡`
+            : `已成功批量生成 ${res.created.length} 个 12 位会员通行码`,
       );
     } catch (err) {
       handleAdminError(err, '生成通行码失败');
@@ -771,13 +781,29 @@ export function CreatorStudioModal({
                           : { color: 'var(--text-secondary)' }
                       }
                     >
-                      会员时长通行码
+                      会员码
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGenGrantType('tickets');
+                        setGenTicketCount(4);
+                        setGenNote('¥40 随心 4 次放映卡批次');
+                      }}
+                      className="rounded-full px-3 py-1 font-medium cursor-pointer"
+                      style={
+                        genGrantType === 'tickets'
+                          ? { backgroundColor: 'var(--accent)', color: '#14110e' }
+                          : { color: 'var(--text-secondary)' }
+                      }
+                    >
+                      随心次卡 / 赠券
                     </button>
                     <button
                       type="button"
                       onClick={() => {
                         setGenGrantType('volume');
-                        setGenNote('活动促销赠卡 / 往期月卷解锁卡');
+                        setGenNote('指定月卷解锁卡 / 促销赠卡');
                       }}
                       className="rounded-full px-3 py-1 font-medium cursor-pointer"
                       style={
@@ -786,12 +812,45 @@ export function CreatorStudioModal({
                           : { color: 'var(--text-secondary)' }
                       }
                     >
-                      月度解锁卡 / 活动赠卡
+                      指定月卷卡
                     </button>
                   </div>
                 </div>
 
-                {genGrantType === 'membership' ? (
+                {genGrantType === 'tickets' ? (
+                  <div className="grid gap-2.5 sm:grid-cols-4">
+                    <select
+                      value={genTicketCount}
+                      onChange={(e) => setGenTicketCount(Number(e.target.value))}
+                      className="rounded-xl border px-3 py-2 text-[var(--text)] outline-none sm:col-span-2"
+                      style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-card)' }}
+                    >
+                      <option value={4}>4 张放映券（¥40 随心 4 次卡）</option>
+                      <option value={1}>1 张放映券（群活动免费赠券 / 休刊补偿）</option>
+                      <option value={2}>2 张放映券（拉新/抽奖赠券）</option>
+                      <option value={10}>10 张放映券（¥88 补番 10 次卡）</option>
+                    </select>
+                    <input
+                      type="number"
+                      min={1}
+                      max={50}
+                      value={genCount}
+                      onChange={(e) => setGenCount(Math.max(1, Math.min(50, Number(e.target.value) || 1)))}
+                      className="rounded-xl border px-3 py-2 font-mono-archive text-[var(--text)] outline-none"
+                      style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-card)' }}
+                      placeholder="数量"
+                    />
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl font-medium cursor-pointer"
+                      style={{ backgroundColor: 'var(--accent)', color: '#14110e' }}
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>发 {genCount} 张次卡</span>
+                    </button>
+                  </div>
+                ) : genGrantType === 'membership' ? (
                   <div className="grid gap-2.5 sm:grid-cols-4">
                     <select
                       value={genTier}
@@ -937,9 +996,11 @@ export function CreatorStudioModal({
                           {c.code}
                         </span>
                         <span className="text-[var(--text)]">
-                          {c.grantType === 'volume' || c.tierId === 'volume'
-                            ? `永久月卷 · ${c.volumeLabel || c.volumeId}`
-                            : `${TIER_META[c.tierId].name} · ${c.durationDays}天`}
+                          {c.grantType === 'tickets' || c.tierId === 'tickets'
+                            ? `随心次卡 · +${c.ticketCount || 4} 张永久放映券`
+                            : c.grantType === 'volume' || c.tierId === 'volume'
+                              ? `永久月卷 · ${c.volumeLabel || c.volumeId}`
+                              : `${TIER_META[c.tierId].name} · ${c.durationDays}天`}
                         </span>
                         <span
                           className="rounded-full px-2 py-0.5 text-[10px]"

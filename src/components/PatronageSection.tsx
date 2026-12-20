@@ -5,10 +5,12 @@ import {
   Coffee,
   Cpu,
   ExternalLink,
+  Globe2,
   KeyRound,
   Mail,
   ShieldCheck,
   Sparkles,
+  Ticket,
   Wand2,
   X,
 } from 'lucide-react';
@@ -44,22 +46,40 @@ interface ExtraOffer {
   highlights: string[];
   guardrail: string;
   ctaLabel: string;
-  icon: 'wand' | 'archive' | 'cpu';
+  icon: 'ticket' | 'wand' | 'archive' | 'cpu';
 }
 
 const EXTRA_OFFERS: ExtraOffer[] = [
   {
+    id: 'flex-4-tickets',
+    tag: '最受欢迎 · 怕踩雷首选',
+    title: '随心 4 次放映次卡（永久有效）',
+    priceLabel: '¥40',
+    unitLabel: '/ 4 张通用放映券（海外 UniFans $6 / ¥900）',
+    summary:
+      '担心当月题材不合胃口？买一张 4 次放映次卡，永不过期，全站往期或当期任意挑 4 集/卷一键永久解锁入库，只为自己真正喜欢的脑洞买单！',
+    highlights: [
+      '核销 12 位次卡码（TKT-4-XXXX）后，账号立即到账 4 张永久通用放映券',
+      '在任意锁定剧集/月卷点击「消耗 1 张放映券」，立刻永久绑定你的账号（停订也不过期）',
+      '折合 ¥10/集（8 分钟三语精品正片）；比当月全追会员 ¥7.5/集略高，但 100% 自由不踩雷',
+    ],
+    guardrail:
+      '小贴士：国内走微信/支付宝小店自动发 TKT-4 次卡码；海外/日本观众直接走 UniFans 领取，同样 1 秒核销。',
+    ctaLabel: '去领 ¥40 随心 4 次放映卡',
+    icon: 'ticket',
+  },
+  {
     id: 'co-create-slot',
     tag: '每月限量 2 席 · 灵感共创',
-    title: '单集脑洞共创冠名席',
+    title: '单集脑洞共创赞助席',
     priceLabel: '¥599',
     unitLabel: '/ 席（当月拍进正片或番外）',
     summary:
       '你出原创脑洞设定（道具规则 / 身份反转桥段 / 成年原创人设），我将其拍进当月 4 集正片或 3 分钟特别番外，零等待排队。',
     highlights: [
-      '成片片头与片尾独立署名「本集脑洞灵感赞助：你的称呼」',
-      '赠送该集 4K 纯净无水印母带 + 幕后分镜与定妆原图包',
-      '额外附赠 90 天「超前出品会员」通行码（价值 ¥268）',
+      '直接采纳你的合规原创设定与反转机制进入当月正式制作排期（中英日三语同步）',
+      '赠送该集 4K 纯净无水印母带 + 幕后分镜与角色定妆原图包',
+      '额外附赠 90 天「超前出品会员」通行码（含 6 张通用自选放映券，价值 ¥268）',
     ],
     guardrail:
       '创作边界：仅限 100% 虚构原创、成年角色设定与严格非露骨（SFW）奇幻脑洞；不接真人照片、不接侵权第三方 IP，制作人保留最终镜头节奏与剪辑权。',
@@ -77,10 +97,10 @@ const EXTRA_OFFERS: ExtraOffer[] = [
     highlights: [
       '完整收录《附身 APP》EP.01–27 纯净无贴纸高清版（永久归档不过期）',
       '打包附赠第 1 季全角色定妆原画集 + 分场提示词复盘笔记',
-      '开 ¥98 超前出品 90 天季卡可直接免费获赠本卷（或任选 2 张往期月卷卡）',
+      '折合仅 ¥4.7/集，比单次用券更适合一口气刷完早期全集',
     ],
     guardrail:
-      '说明：往期典藏卷与月度解锁卡一经核销即永久写入你的云端账号；任意往期单月 4 集卷（如 2026-11）原价 ¥49，在籍会员半价 ¥25。',
+      '说明：往期典藏卷与月度解锁卡一经核销即永久写入你的云端账号；任意往期单月 4 集卷（如 2026-11）也支持消耗放映券或半价补票。',
     ctaLabel: '查看典藏卡 / 去小店领取',
     icon: 'archive',
   },
@@ -94,8 +114,8 @@ const EXTRA_OFFERS: ExtraOffer[] = [
       '专门做给想拍同款高一致性 AI 短剧的创作者：带走我的自研多智能体剧本管理器 + 角色锁脸分镜工作流 + 抽卡省积分复盘。',
     highlights: [
       '自研「多智能体剧本管理器」本地开箱版与完整部署文档（React + FastAPI）',
-      '27 集实战打磨的 9:16 分镜拆解表、主角锁脸三视图与声线配音工作流',
-      '如何把 AI 视频废片率压低一半、控制单集抽卡预算的真实复盘清单',
+      '92.9% 进片率实战打磨的分镜拆解表、角色三视图锁脸与中英日配音对齐工作流',
+      '如何把单集 8 分钟算力压到 ~8,500 积分的实战避坑清单',
     ],
     guardrail:
       '提示：已是「¥98 超前出品会员」无需单独购买，可直接在上方「AI 实验产品」区免费下载全部工具与更新包。',
@@ -124,16 +144,34 @@ export function PatronageSection({
   const [coffeeMsg, setCoffeeMsg] = useState('');
   const [sendingCoffee, setSendingCoffee] = useState(false);
   const isEn = lang === 'en';
-  const primaryShop = paymentConfig.channels.find((c) => c.enabled) || paymentConfig.channels[0];
+  const isJa = lang === 'ja';
+  const unifansChannel = paymentConfig.channels.find((c) => c.id === 'unifans' && c.enabled);
+  const primaryShop =
+    (isEn || isJa) && unifansChannel
+      ? unifansChannel
+      : paymentConfig.channels.find((c) => c.enabled) || paymentConfig.channels[0];
 
   const getTierPrice = (tier: TierDefinition, cycle: BillingCycle) => {
-    if (cycle === 'yearly') return { cny: tier.yearlyPrice, usd: tier.usdYearly, months: 12 };
+    if (cycle === 'yearly') {
+      return {
+        cny: tier.yearlyPrice,
+        usd: tier.usdYearly,
+        jpy: tier.jpyYearly ?? Math.round(tier.usdYearly * 150),
+        months: 12,
+      };
+    }
     if (cycle === 'quarterly') {
       const qCny = tier.quarterlyPrice ?? Math.round(tier.monthlyPrice * 3 * 0.92);
       const qUsd = tier.usdQuarterly ?? Math.round(tier.usdMonthly * 3 * 0.92);
-      return { cny: qCny, usd: qUsd, months: 3 };
+      const qJpy = tier.jpyQuarterly ?? Math.round(qUsd * 150);
+      return { cny: qCny, usd: qUsd, jpy: qJpy, months: 3 };
     }
-    return { cny: tier.monthlyPrice, usd: tier.usdMonthly, months: 1 };
+    return {
+      cny: tier.monthlyPrice,
+      usd: tier.usdMonthly,
+      jpy: tier.jpyMonthly ?? Math.round(tier.usdMonthly * 150),
+      months: 1,
+    };
   };
 
   const handleCopyEmail = async () => {
@@ -168,23 +206,46 @@ export function PatronageSection({
             05 · PATRONAGE MEMBERSHIP
           </div>
           <h2 className="mt-3 font-serif-editorial text-2xl font-semibold text-[var(--text)] sm:text-4xl">
-            {isEn
-              ? 'Subscribe Live for the Best Rate, or Collect Past Monthly Volumes'
-              : '当月订阅看新剧最划算 · 往期月卷会员半价 / 活动赠卡永久入库'}
+            {isJa
+              ? '月額パスでお得に追うか、4回鑑賞券（¥900）で好きな回だけ選ぶか'
+              : isEn
+                ? 'Monthly Pass for Best Value, or $6 Flex 4-Ticket Pass for Total Freedom'
+                : '当月订阅看 4 集最划算 · 怕踩雷可选 ¥40 随心 4 次放映卡'}
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
-            {isEn
-              ? 'Active members get the current 4-episode monthly volume at the lowest rate + 50% off past archive volumes. Zero auto-billing — if a month goes on hiatus, nobody gets charged.'
-              : '作品按月归档、无自动扣费套路：当月订阅 ¥30 看当期 4 集最省钱（有事休刊绝不白扣钱）；错过月份支持用月度解锁卡或活动赠卡永久绑定账号。'}
+            {isJa
+              ? '海外・日本からの支援はすべて UniFans 経由で簡単決済。月額メンバーは当月4話見放題、4回鑑賞券は有効期限なしで好きなエピソードを永久アンロックできます。'
+              : isEn
+                ? 'Global supporters checkout seamlessly via UniFans (USD / JPY / global cards). Zero auto-billing traps — never pay for a hiatus month.'
+                : '国内微信 / 支付宝小店自动发码，海外及日本观众统一走 UniFans 全球直通。无自动扣费套路：当月订阅折 ¥7.5/集，挑食粉直接领 ¥40 随心 4 次卡永不过期。'}
           </p>
 
+          {(isEn || isJa) && unifansChannel && (
+            <div className="mt-5 flex justify-center">
+              <a
+                href={unifansChannel.checkoutBaseUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-full border px-5 py-2 text-xs font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+                style={{ borderColor: 'var(--accent-border)', backgroundColor: 'var(--bg-elevated)' }}
+              >
+                <Globe2 className="h-3.5 w-3.5" />
+                <span>
+                  {isJa
+                    ? '海外公式支援ページ（UniFans · クレカ / USD / JPY 対応）へ ↗'
+                    : 'Official Global Support via UniFans (Global Cards / USD / JPY) ↗'}
+                </span>
+              </a>
+            </div>
+          )}
+
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-[11px]">
-            {[
-              '按月归档 · 当月订阅最优惠',
-              '有事休刊不扣费 · 无自动续费',
-              '往期月卷会员半价 / 活动赠卡',
-              '核销解锁卡永久绑号不过期',
-            ].map(
+            {(isJa
+              ? ['中/英/日 3言語対応', '海外決済：UniFans 統一', '4回鑑賞券は有効期限なし', '休載月の自動課金なし']
+              : isEn
+                ? ['CN / EN / JP Audio & Subs', 'Global Checkout via UniFans', 'Never-Expiring 4-Ticket Pass', 'Zero Auto-Renewal Traps']
+                : ['按月归档 · 每集 ~8 分钟三语', '¥40 随心 4 次卡永不过期', '国内小店发码 · 海外 UniFans', '休刊绝不白扣费']
+            ).map(
               (m) => (
                 <span
                   key={m}
@@ -241,20 +302,26 @@ export function PatronageSection({
         <div className="mt-12 grid gap-6 lg:grid-cols-3">
           {tiers.map((tier) => {
             const isCurrent = user?.tier === tier.id;
-            const { cny: cnyPrice, usd: usdPrice, months } = getTierPrice(tier, billingCycle);
+            const { cny: cnyPrice, usd: usdPrice, jpy: jpyPrice, months } = getTierPrice(tier, billingCycle);
             const monthlyEq = Math.round(cnyPrice / months);
             const unitText =
               billingCycle === 'yearly'
-                ? isEn
-                  ? 'year'
-                  : '年'
-                : billingCycle === 'quarterly'
-                  ? isEn
-                    ? '90 days'
-                    : '季 (90天)'
+                ? isJa
+                  ? '年'
                   : isEn
-                    ? 'mo'
-                    : '月 (30天)';
+                    ? 'year'
+                    : '年'
+                : billingCycle === 'quarterly'
+                  ? isJa
+                    ? '90日'
+                    : isEn
+                      ? '90 days'
+                      : '季 (90天)'
+                  : isJa
+                    ? '月 (30日)'
+                    : isEn
+                      ? 'mo'
+                      : '月 (30天)';
 
             return (
               <div
@@ -297,10 +364,14 @@ export function PatronageSection({
                   </div>
 
                   <h3 className="mt-3 font-serif-editorial text-2xl font-semibold text-[var(--text)]">
-                    {isEn ? tier.enName : tier.name}
+                    {isJa ? tier.jaName || tier.name : isEn ? tier.enName : tier.name}
                   </h3>
                   <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-                    {isEn ? tier.taglineEn || tier.tagline : tier.tagline}
+                    {isJa
+                      ? tier.taglineJa || tier.tagline
+                      : isEn
+                        ? tier.taglineEn || tier.tagline
+                        : tier.tagline}
                   </p>
 
                   <div
@@ -308,15 +379,21 @@ export function PatronageSection({
                     style={{ borderColor: 'var(--border)' }}
                   >
                     <span className="font-mono-archive text-3xl font-semibold text-[var(--text)]">
-                      {isEn ? `$${usdPrice}` : `¥${cnyPrice}`}
+                      {isJa
+                        ? `¥${jpyPrice.toLocaleString()}`
+                        : isEn
+                          ? `$${usdPrice}`
+                          : `¥${cnyPrice}`}
                     </span>
                     <span className="text-xs text-[var(--text-muted)]">/ {unitText}</span>
                     <span className="ml-auto font-mono-archive text-[11px] text-[var(--accent)]">
-                      {isEn
-                        ? `≈ ¥${cnyPrice}`
-                        : billingCycle === 'monthly'
-                          ? '无自动扣费'
-                          : `折合 ¥${monthlyEq}/月`}
+                      {isJa
+                        ? `≈ $${usdPrice} · UniFans`
+                        : isEn
+                          ? `UniFans · ≈ ¥${cnyPrice}`
+                          : billingCycle === 'monthly'
+                            ? '无自动扣费'
+                            : `折合 ¥${monthlyEq}/月`}
                     </span>
                   </div>
 
@@ -368,32 +445,49 @@ export function PatronageSection({
           })}
         </div>
 
-        {/* Expanded High-Margin Offerings: Story Co-Creation Slot, Season 1 Archive Pass, AI Toolkit */}
+        {/* Expanded High-Margin Offerings: Flex 4-Ticket Pass, Co-Creation Slot, Season 1 Archive, AI Toolkit */}
         <div className="mt-10">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
             <div>
               <div className="font-mono-archive text-[11px] tracking-[0.2em] text-[var(--accent)] uppercase">
-                CO-CREATION & COLLECTOR PACKS
+                FLEX TICKET PASS · CO-CREATION &amp; COLLECTOR PACKS
               </div>
               <h3 className="mt-1 font-serif-editorial text-xl font-semibold text-[var(--text)]">
-                {isEn
-                  ? 'Limited Story Co-Creation, Season Pass & Creator Toolkit'
-                  : '更多轻资产共创席位、老季买断与创作者同款工具'}
+                {isJa
+                  ? '4回鑑賞券（¥900）・過去巻アーカイブ・制作ツール'
+                  : isEn
+                    ? '$6 Flex 4-Ticket Pass, Story Co-Creation, Season Archive & AI Toolkit'
+                    : '随心 4 次放映卡（¥40）、灵感共创席位与创作者工具包'}
               </h3>
             </div>
             <span className="text-xs text-[var(--text-muted)]">
-              均走小店自动发码或站长直连确认 · 零额外繁琐流程
+              国内小店自动发码 · 海外统一走 UniFans 全球直通
             </span>
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-3">
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
             {EXTRA_OFFERS.map((offer) => {
               const Icon =
-                offer.icon === 'wand' ? Wand2 : offer.icon === 'archive' ? Archive : Cpu;
+                offer.icon === 'ticket'
+                  ? Ticket
+                  : offer.icon === 'wand'
+                    ? Wand2
+                    : offer.icon === 'archive'
+                      ? Archive
+                      : Cpu;
               return (
                 <div
                   key={offer.id}
-                  className="editorial-card flex flex-col justify-between rounded-3xl p-6"
+                  className="editorial-card flex flex-col justify-between rounded-3xl p-5"
+                  style={
+                    offer.id === 'flex-4-tickets'
+                      ? {
+                          borderColor: 'var(--accent-border)',
+                          background:
+                            'linear-gradient(180deg, color-mix(in srgb, var(--accent) 8%, var(--bg-card)) 0%, var(--bg-card) 42%)',
+                        }
+                      : undefined
+                  }
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">

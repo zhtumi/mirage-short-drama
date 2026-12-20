@@ -134,7 +134,7 @@ export default function App() {
         lang={lang}
         studioLocked={adminPinRequired && !adminUnlocked}
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-        onToggleLang={() => setLang((prev) => (prev === 'zh' ? 'en' : 'zh'))}
+        onChangeLang={(next) => setLang(next)}
         onOpenMember={() => setMemberOpen(true)}
         onOpenAdmin={() => setAdminOpen(true)}
       />
@@ -225,11 +225,25 @@ export default function App() {
         onClose={() => setSelectedWorkId(null)}
         onJoinTier={(tierId) => openJoinTier(tierId, 'monthly')}
         onOpenRedeem={openRedeemModal}
+        onUnlockWithTicket={async (workId) => {
+          try {
+            const res = await api.unlockWorkWithTicket(workId);
+            setData(res.bootstrap);
+            notify(
+              res.alreadyOwned
+                ? `「${res.volumeLabel}」已在你的永久档案库中`
+                : `已消耗 1 张放映券永久解锁「${res.volumeLabel}」（剩余 ${res.remainingTickets} 张）`,
+            );
+          } catch (err) {
+            notify(err instanceof Error ? err.message : '放映券解锁失败');
+          }
+        }}
         onNotify={notify}
       />
 
       <PatronageModal
         open={patronageOpen}
+        lang={lang}
         initialMode={patronageMode}
         initialTierId={patronageTier}
         initialBillingCycle={patronageCycle}
@@ -251,9 +265,11 @@ export default function App() {
           const res = await api.redeemCode(payload);
           setData(res.bootstrap);
           notify(
-            res.receipt.grantType === 'volume'
-              ? `月度解锁卡 ${res.receipt.code} 已核销，「${res.receipt.volumeLabel || res.receipt.volumeId}」已永久入库！`
-              : `通行码 ${res.receipt.code} 核销成功，有效期已自动叠加！`,
+            res.receipt.grantType === 'tickets'
+              ? `次卡 ${res.receipt.code} 核销成功，已充入 ${res.receipt.ticketCount || 4} 张永久放映券！`
+              : res.receipt.grantType === 'volume'
+                ? `月度解锁卡 ${res.receipt.code} 已核销，「${res.receipt.volumeLabel || res.receipt.volumeId}」已永久入库！`
+                : `通行码 ${res.receipt.code} 核销成功，有效期已自动叠加！`,
           );
           return res.receipt;
         }}
@@ -291,9 +307,11 @@ export default function App() {
           const res = await api.redeemCode({ code });
           setData(res.bootstrap);
           notify(
-            res.receipt.grantType === 'volume'
-              ? `月度解锁卡 ${res.receipt.code} 核销成功，已永久入库！`
-              : `通行码 ${res.receipt.code} 核销成功（+${res.receipt.durationDays}天）`,
+            res.receipt.grantType === 'tickets'
+              ? `次卡 ${res.receipt.code} 核销成功，已到账 ${res.receipt.ticketCount || 4} 张永久放映券！`
+              : res.receipt.grantType === 'volume'
+                ? `月度解锁卡 ${res.receipt.code} 核销成功，已永久入库！`
+                : `通行码 ${res.receipt.code} 核销成功（+${res.receipt.durationDays}天）`,
           );
         }}
         onSwitchDemoPersona={async (tier) => {

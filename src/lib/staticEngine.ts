@@ -7,7 +7,7 @@ import type {
   TierId,
 } from '../types/site';
 
-const STATIC_STORAGE_KEY = 'mirage_drama_static_db_v3';
+const STATIC_STORAGE_KEY = 'mirage_drama_static_db_v4';
 
 const TIER_RANK: Record<TierId, number> = {
   free: 0,
@@ -37,28 +37,34 @@ function createInitialStaticState(): StaticDbState {
       brandEn: 'MIRAGE SHORT DRAMA',
       creatorName: '零号制作人',
       creatorHandle: '@mirage.ai',
-      location: '独立 AI 竖屏脑洞短剧 & 工具工坊 · 免梯子直连',
+      location: '中 / 英 / 日三语原创 AI 脑洞短剧 & 工具工坊 · 全球直连',
       avatar: './images/creator-avatar.jpg',
       heroImage: './images/hero-studio.jpg',
-      heroCaption: '每周稳定更 1 集（每月 4 集）· 《附身 APP》EP.28 纯净完整版制作中',
-      statusBadge: '每月稳定 4 集 · 《附身 APP》已更至 27 集 · 公域放精剪试映，本站看全集与存稿',
-      headline: '原创脑洞 AI 竖屏爽剧，每月稳定 4 集，和铁粉一起把更新跑下去。',
-      headlineEn: '4 Original Vertical AI Short Dramas Every Month — Sustained by Patrons.',
+      heroCaption: '中/英/日三语连载 · 每集 ~8 分钟精品正片 · 2026-12 热更卷 & 随心放映次卡上线',
+      statusBadge: '按月归档 · 每月 4 集 (8 分钟精品) · 支持 ¥30 当月追更 或 ¥40 随心 4 次自选卡',
+      headline: '原创脑洞 AI 剧情短剧，中英日三语连载，按月追更或随心次卡任选。',
+      headlineEn: 'Original AI Sci-Fi & Body-Swap Dramas in CN / EN / JP — Subscribe Monthly or Pick Any Episode with Tickets.',
+      headlineJa: '完全オリジナルAI異能・入れ替わり短編ドラマ（中・英・日3言語対応）。月額見放題も回数券も自由に選択。',
       subheadline:
-        '抖音 / B 站 / 小红书公域免费发高能精剪试映切片；这里不搞按集割韭菜的短剧小程序——成为赞助会员分担每月 AI 抽卡与算力成本，即可一口气看往期全集 + 当月 4 集完整正片，大会员/出品人还能提前解锁存稿库与自研 AI 剧本工具。',
+        'B 站 / YouTube 公域放高能精剪试映切片；站内支持两种灵活方式：① 当月订阅 ¥30 畅看当期 4 集完整正片（折 ¥7.5/集最划算，休刊绝不扣费）；② ¥40 随心 4 次放映卡永不过期，只挑自己戳中的集数永久解锁！海外观众支持 UniFans 全球直通。',
       subheadlineEn:
-        'Social channels stream edited highlight previews; patronage covers monthly AI generation & compute costs while unlocking 4 full episodes/month, the entire 27-episode back-catalog, early vault access, and our AI scriptwriting tools.',
-      manifestoTitle: '为什么走「公域精剪引流 + 独立站月更 4 集赞助制」？',
-      manifestoTitleEn: 'Why Public Highlights + 4 Full Episodes/Month Patronage?',
+        'Highlights stream on Bilibili & YouTube; unlock full 8-minute masters here via Monthly Pass ($5/mo for 4 live episodes) or a never-expiring 4-Ticket Pass ($6 to pick any 4 episodes). Global supporters checkout smoothly via UniFans.',
+      subheadlineJa:
+        'YouTube・Bilibiliでハイライトを公開中。本サイトでは「当月4話見放題の月額パス（¥750）」または「有効期限なし・好きな4話を永久アンロックできる4回鑑賞券（¥900）」から選べます。海外決済はUniFansに対応。',
+      manifestoTitle: '为什么做成「当月订阅 + 随心放映次卡 + 中英日全球直连」？',
+      manifestoTitleEn: 'Why Monthly Pass + Flex Ticket Pass + Global Trilingual Access?',
+      manifestoTitleJa: 'なぜ「月額パス＋回数券＋3言語グローバル配信」なのか？',
       manifestoBody: [
-        '做一部高一致性的原创 AI 竖屏脑洞短剧（《附身 APP》《变身相机》《现实改变笔记》），每一集都要烧掉大量视频模型抽卡积分、算力与后期配音时间。公域短视频里我们会剪出高能前半段作为免费试映切片，让更多同好看到。',
-        '为了不透支产能、也不把画质做烂，我把独立站节奏定死在「每月稳定 4 集（每周更 1 集）」，同时手里常备存稿缓冲。只要每月回血 ¥10,000 左右 AI 成本（约 230 位会员即可达成），就能一直高水准稳更下去。',
-        '本站坚持 100% 虚构原创、成年角色设定、严格非露骨（SFW）的午夜奇幻爽剧路线——爽点全部放在身份反转、脑洞设定与反差演出上，让大家看得过瘾、我也做得踏实。',
+        '做一集 8 分钟、角色与声线高度统一的电影感 AI 短剧，算力之外最大的硬成本其实是全职编导、分镜、配音与逐帧审修的大量心血。我们把作品按月度卷清晰归档，当月跟更 ¥30 看 4 集（折 ¥7.5/集）永远最划算。',
+        '但我们也理解每位观众的口味偏好：如果你刚好只喜欢某几集设定，不想盲开当月全包，直接领一张「¥40 随心 4 次放映卡」，永不过期，全站任选 4 集/卷一键永久解锁入库，绝不花冤枉钱；休刊也不存在自动扣费。',
+        '所有成片均同步推出中 / 英 / 日三语配音与字幕（国内走微信/支付宝个人小店发码，海外直连 UniFans 全球结算），坚持 100% 虚构原创、成年角色设定与严格非露骨（SFW）奇幻脑洞爽剧路线。',
       ],
       complianceNote:
-        '原创与合规边界声明：本站全部 AI 竖屏短剧、剧本设定与工具均为 100% 虚构原创；出场人物均为设定明确的成年虚构角色；严格坚持非露骨（SFW）、非血腥暴力、无侵权第三方 IP，并清晰标注 AI 辅助生成属性。',
+        '原创与合规边界声明：本站全部 AI 短剧、剧本设定与工具均为 100% 虚构原创；出场人物均为设定明确的成年虚构角色；严格坚持非露骨（SFW）、非血腥暴力、无侵权第三方 IP，并清晰标注 AI 辅助生成属性。',
       complianceNoteEn:
         'Originality & SFW Policy: All short dramas, lore, and AI tools are 100% original fiction featuring adult fictional characters only, strictly SFW, non-graphic, and clearly labeled as AI-assisted.',
+      complianceNoteJa:
+        '創作・コンプライアンス方針：当サイトの全ドラマ・脚本・AIツールは100%オリジナルフィクションであり、登場人物は全員成人設定・完全SFW（非露骨・非暴力）・AI生成明記を徹底しています。',
       email: 'studio@mirage-drama.example',
       supportContact: '会员通行码补发 / 售后反馈：studio@mirage-drama.example（24小时内响应）',
       socials: [
@@ -72,31 +78,31 @@ function createInitialStaticState(): StaticDbState {
         basePledgedCny: 7160,
         basePatronCount: 162,
         costBreakdown: [
-          { label: '视频模型积分 / 抽卡与即梦消耗', percent: 48 },
-          { label: '本地 GPU 算力、生图与声线克隆', percent: 26 },
-          { label: '独立站海外直连托管与 CDN 流量', percent: 16 },
-          { label: 'AI 剧本与互动小工具研发维护', percent: 10 },
+          { label: '全职编导 / 剪辑 / 三语配音创作人力保障', percent: 50 },
+          { label: 'AI 视频模型算力、会员与特惠波动缓冲', percent: 20 },
+          { label: '海外直连独立站托管与全球视频流量', percent: 15 },
+          { label: '多智能体剧本工具与互动剧场持续研发', percent: 15 },
         ],
         milestones: [
           {
-            thresholdCny: 5000,
-            title: '覆盖基础 AI 抽卡成本 · 稳住每月 4 集周更',
-            description: '保证每周固定 1 集完整正片不断更，公域同步持续更新高能精剪试映切片。',
+            thresholdCny: 3000,
+            title: '100% 覆盖 AI 视频算力与服务器硬成本',
+            description: '稳住每月 4 集（每集 ~8 分钟）720P 精品连载基础算力与海外直连流量。',
           },
           {
-            thresholdCny: 8000,
-            title: '常备 5–6 集高清存稿池 · 稳妥开启超前点映',
-            description: '为大会员稳保提前 2 集、超前出品会员稳保提前解锁最多 4 集库存。',
+            thresholdCny: 6000,
+            title: '常备 5–6 集存稿池 · 开启中英日三语同步配音',
+            description: '为大会员稳保提前 2 集、超前出品稳保最多 4 集存稿，同步覆盖 B 站与 YouTube 三语更新。',
           },
           {
             thresholdCny: 10000,
-            title: '100% 回血本月 AI 成本 · 加更联动特别番外',
-            description: '每月额外加更 1 篇互动分支番外或 8 分钟强反转联动篇，由大会员投票决定设定。',
+            title: '全职独立工作室保障达标 · 每月加更互动番外',
+            description: '实现全职安心稳更，每月额外加更互动分支结局或跨系列脑洞联动特别篇。',
           },
           {
             thresholdCny: 15000,
-            title: '启动双语出海与「多智能体剧本管理器」持续迭代',
-            description: '同步推出英配海外版并把自研剧本管理器升级为免配置一键包，免费回馈核心会员。',
+            title: '持续升级「多智能体剧本管理器」与多题材矩阵',
+            description: '把自研剧本引擎打包成免配置一键安装包回馈核心会员，并拓展更多奇幻脑洞新系列。',
           },
         ],
       },
@@ -115,40 +121,55 @@ function createInitialStaticState(): StaticDbState {
     paymentConfig: {
       mode: 'shop-code',
       domesticNotice:
-        '免开公司极简流程：通过微信/支付宝正规个人小店（微店 / 面包多 / 淘宝个人店 / 闲鱼）自动领取 12 位通行码，回到本站 1 秒粘贴即可点亮数字会员卡，手机与电脑均丝滑直连。',
+        '国内观众走微信 / 支付宝个人小店（微店 / 面包多 / 闲鱼）自动发 12 位通行码/放映次卡；海外及日本观众支持 UniFans 全球直通（USD / JPY / 国际卡），核销后全站 Cloudflare 亚太节点秒开。',
       channels: [
         {
           id: 'weidian',
-          name: '微店自动发码（微信支付首选）',
-          enName: 'Weidian Auto-Code (WeChat Pay)',
-          methods: ['微信支付', '手机秒付', '自动发 12 位通行码'],
-          recommendedFor: '手机微信用户最顺手 · 付完 1 秒自动发码',
+          region: 'cn',
+          name: '微店自动发码（国内微信支付首选）',
+          enName: 'Weidian Auto-Code (WeChat Pay · CN)',
+          methods: ['微信支付', '手机秒付', '自动发会员码 / ¥40 次卡'],
+          recommendedFor: '国内微信用户最顺手 · 付完 1 秒自动发码',
           enabled: true,
           checkoutBaseUrl: 'https://weidian.com/',
           webhookPath: '/api/membership/redeem',
-          note: '拍下对应月度/季度通行码后，店铺自动发货弹出 12 位通行码，复制回本站第 2 步粘贴即可解锁。',
+          note: '拍下月卡 / 季卡或「¥40 随心 4 次放映卡」后自动弹出 12 位码，复制回本站第 2 步粘贴即可云端解锁。',
         },
         {
           id: 'mianbaoduo',
-          name: '面包多 / 淘宝小店（微信 + 支付宝）',
-          enName: 'Mianbaoduo / Taobao (Alipay & WeChat)',
+          region: 'cn',
+          name: '面包多 / 淘宝小店（国内微信 + 支付宝）',
+          enName: 'Mianbaoduo / Taobao (Alipay & WeChat · CN)',
           methods: ['支付宝', '微信支付', '自动发货卡密'],
-          recommendedFor: '支付宝用户首选 · 免审核免折腾',
+          recommendedFor: '国内支付宝用户首选 · 免审核免折腾',
           enabled: true,
           checkoutBaseUrl: 'https://mianbaoduo.com/',
           webhookPath: '/api/membership/redeem',
-          note: '手机端直接唤起支付宝或微信付款，自动弹出 12 位通行码，随时可叠加有效期。',
+          note: '手机端直接唤起支付宝或微信付款，自动弹出 12 位会员码 / 放映次卡码，随时可叠加余额与有效期。',
+        },
+        {
+          id: 'unifans',
+          region: 'global',
+          name: 'UniFans 全球海外通道（English / 日本語 / Global）',
+          enName: 'UniFans Global Patronage (USD / JPY / Cards)',
+          methods: ['Visa / Mastercard', 'USD / JPY 结算', '海外专属通道'],
+          recommendedFor: 'YouTube 海外 & 日本观众首选 · 全球卡直付',
+          enabled: true,
+          checkoutBaseUrl: 'https://www.unifans.io/',
+          webhookPath: '/api/membership/redeem',
+          note: '海外及日本观众通过 UniFans 赞助对应档位或次卡后，查收站内发出的 12 位通行码回到本站即可跨设备解锁中/英/日三语全片。',
         },
         {
           id: 'xianyu',
+          region: 'cn',
           name: '闲鱼官方小店（老粉熟悉通道）',
-          enName: 'Xianyu Direct Pass',
+          enName: 'Xianyu Direct Pass (CN)',
           methods: ['支付宝', '老粉直通通道'],
-          recommendedFor: '老粉常用入口 · 拍下自动发通行码',
+          recommendedFor: '国内老粉常用入口 · 拍下自动发通行码',
           enabled: true,
           checkoutBaseUrl: 'https://www.goofish.com/',
           webhookPath: '/api/membership/redeem',
-          note: '沿用老粉最熟悉的入口，拍后拿到 12 位通行码回到本站即可统一追更看全集。',
+          note: '沿用老粉最熟悉的入口，拍后拿到 12 位码回到本站即可统一追更看全集或充入放映券。',
         },
       ],
     },
@@ -157,68 +178,82 @@ function createInitialStaticState(): StaticDbState {
         id: 'lightkeeper',
         name: '月度会员',
         enName: 'Monthly Member',
+        jaName: '月額メンバー',
         monthlyPrice: 30,
         quarterlyPrice: 85,
         yearlyPrice: 298,
         usdMonthly: 5,
         usdQuarterly: 13,
         usdYearly: 45,
-        tagline: '公域看精剪试映，这里看全集完整版 · 同步追更当月 4 集正片',
-        taglineEn: 'Full 27+ episode back-catalog + all 4 new full episodes each month.',
+        jpyMonthly: 750,
+        jpyQuarterly: 1980,
+        jpyYearly: 6800,
+        tagline: '当期追更最划算：畅看当月 4 集 8 分钟完整正片（折 ¥7.5/集）+ 往期月卷 5 折',
+        taglineEn: 'Best value for live viewing: all 4 monthly 8-min episodes + 50% off past archive volumes.',
+        taglineJa: '当月更新の8分本編4話が見放題（最もお得）＋過去巻50%OFF会員特典。',
         recommended: false,
         accent: 'stone',
-        badgeText: '主力回血档',
+        badgeText: '当月追更最划算',
         perks: [
-          '解锁全站过往完结合集（《附身 APP》27 集、《变身相机》等）纯净高清完整版',
-          '同步观看当月固定更新的 4 集完整正片（每周 1 集不断更）',
+          '同步畅看当期在更月卷（本月 4 集 ~8 分钟纯净高清正片，含中/英/日三语音轨）',
+          '补买任意往期月卷（原价 ¥49）或第 1 季典藏卷（原价 ¥128）享会员 5 折专享价',
           '专属编号数字会员卡（2 台设备防共享）+ 网站鸣谢墙署名',
-          '支持 30 天月卡 / 90 天季卡 12 位通行码灵活续期，无自动扣费',
+          '支持 30 天月卡 / 90 天季卡灵活续期，无自动扣费，休刊绝不白扣钱',
         ],
       },
       {
         id: 'companion',
         name: '剧场大会员',
         enName: 'Grand Patron',
+        jaName: 'シアター上級会員',
         monthlyPrice: 68,
         quarterlyPrice: 188,
         yearlyPrice: 680,
         usdMonthly: 10,
         usdQuarterly: 28,
         usdYearly: 98,
-        tagline: '主推档位：提前看 2 集新剧 + 幕后 NG 废片原图 + 下集脑洞反转投票',
-        taglineEn: 'Watch 2 episodes ahead + outtakes, character sheets, twist polls & hidden endings.',
+        jpyMonthly: 1500,
+        jpyQuarterly: 4200,
+        jpyYearly: 14800,
+        tagline: '主推档位：提前看下月 2 集 + 每月白送 1 张通用放映券 + 废片原图与投票',
+        taglineEn: 'Watch 2 episodes ahead + 1 bonus permanent Self-Pick Ticket/mo + outtakes & twist polls.',
+        taglineJa: '来月分2話の先行視聴＋毎月1枚の自由選択鑑賞券（永久）＋NG集＆ストーリー投票権。',
         recommended: true,
         accent: 'amber',
-        badgeText: '提前看 2 集 · 主推',
+        badgeText: '提前看 2 集 · 送自选券',
         perks: [
-          '包含「月度会员」全部权益（往期全集 + 当月 4 集完整版）',
-          '抢先提前看 2 集未公开发布的新剧正片（快人两周追更）',
-          '解锁每集幕后未公开 NG 废片、角色定妆原图与制作复盘笔记',
-          '拥有每期「下集附身对象 / 脑洞反转走向」共创投票权',
-          '解锁网页版《附身 APP》互动分支剧场全部隐藏结局',
+          '包含「月度会员」当期热更全部权益（中/英/日三语高清完整版）',
+          '抢先提前看下月存稿卷前 2 集正片（快人两周追更）',
+          '每月自动赠送 1 张通用永久放映券（季卡一次性到账 3 张），可自选解锁任意往期卷册',
+          '解锁每集幕后 NG 废片、角色定妆原图、反转投票权与互动剧场隐藏结局',
         ],
       },
       {
         id: 'coproducer',
         name: '超前出品会员',
-        enName: 'Executive Co-Producer',
+        enName: 'Executive Patron',
+        jaName: '先行パトロン会員',
         monthlyPrice: 98,
         quarterlyPrice: 268,
         yearlyPrice: 980,
         usdMonthly: 15,
         usdQuarterly: 39,
         usdYearly: 142,
-        tagline: '超前解锁存稿放映室（最多提前 4 集）+ 片尾署名 + 脑洞提案 + AI 剧本工具',
-        taglineEn: 'Up to 4 vault episodes ahead + end credits, story pitches & AI script tools.',
+        jpyMonthly: 2200,
+        jpyQuarterly: 5900,
+        jpyYearly: 21800,
+        tagline: '超前解锁下月存稿（最多 4 集）+ 每月白送 2 张放映券 + 脑洞提案 + AI 剧本工具',
+        taglineEn: 'Up to 4 next-month vault episodes + 2 bonus permanent Tickets/mo + story pitches & AI script tools.',
+        taglineJa: '来月ストック最大4話先行＋毎月2枚の永久鑑賞券＋アイデア提案権＋自作AI脚本ツール。',
         recommended: false,
         accent: 'terracotta',
-        badgeText: '存稿抢先看 · 最多 4 集',
+        badgeText: '提前看 4 集 · 含 AI 工具',
         perks: [
-          '包含「剧场大会员」全部权益（含废片、投票与互动隐藏结局）',
-          '超前解锁存稿放映室：抢先看最多 4 集未公开新剧库存（常备存稿稳保提前 ≥2 集）',
-          '当月 4 集正片片尾独立「联合出品赞助」署名',
+          '包含「剧场大会员」全部权益（废片、投票与互动隐藏结局）',
+          '超前解锁存稿放映室：抢先看下月最多 4 集未公开新剧库存（常备存稿稳保提前 ≥2 集）',
+          '每月自动赠送 2 张通用永久放映券（季卡一次性到账 6 张，轻松补齐往期喜欢月份）',
           '每月可提交 1 个原创成年 SFW 脑洞 / 换身设定提案进入制作候选池',
-          '免费解锁自研「多智能体剧本管理器」更新包与 AI 竖屏锁脸工作流套件（单买 ¥199）',
+          '免费解锁自研「多智能体剧本管理器」更新包与 AI 短剧角色锁脸工作流套件（单买 ¥199）',
         ],
       },
     ],
@@ -1026,6 +1061,40 @@ export const staticEngine = {
     const u = ensureUser(state, payload.email, payload.name);
     const now = new Date().toISOString();
 
+    if (match.grantType === 'tickets' && Number(match.ticketCount || 0) > 0) {
+      const add = Number(match.ticketCount || 4);
+      u.tickets = Number(u.tickets || 0) + add;
+      match.status = 'redeemed';
+      match.redeemedByEmail = u.email;
+      match.redeemedAt = now;
+      const orderId = `TKT-${Date.now().toString(36).toUpperCase()}`;
+      u.history.unshift({
+        id: orderId,
+        date: now.slice(0, 10),
+        provider: 'ticket-card',
+        paymentMethod: '随心放映次卡',
+        label: `充入 ${add} 张永久放映券 (${clean})`,
+        amount: 0,
+        status: 'confirmed',
+      });
+      saveState(state);
+      return {
+        ok: true,
+        token: 'static',
+        receipt: {
+          orderId,
+          code: clean,
+          grantType: 'tickets' as const,
+          tierId: 'lightkeeper' as const,
+          ticketCount: add,
+          totalTickets: u.tickets,
+          durationDays: 0,
+          expiresAt: null,
+        },
+        bootstrap: buildPayload(state),
+      };
+    }
+
     if (match.grantType === 'volume' && match.volumeId) {
       if (!u.ownedVolumes) u.ownedVolumes = [];
       const volLabel = match.volumeLabel || `${match.volumeId} 月度作品卷`;
@@ -1072,10 +1141,14 @@ export const staticEngine = {
     const expiresAt = new Date(baseMs + match.durationDays * 86400 * 1000).toISOString();
     if (!u.memberNo) u.memberNo = `#${String(state.nextSeq++).padStart(4, '0')}`;
     const safeTier: Exclude<TierId, 'free'> =
-      match.tierId === 'volume' ? 'companion' : match.tierId;
+      match.tierId === 'volume' || match.tierId === 'tickets' ? 'companion' : match.tierId;
     u.tier = safeTier;
     u.rawTier = safeTier;
     u.expiresAt = expiresAt;
+    const bonusPerMo = safeTier === 'coproducer' ? 2 : safeTier === 'companion' ? 1 : 0;
+    if (bonusPerMo > 0) {
+      u.tickets = Number(u.tickets || 0) + Math.max(1, Math.round(match.durationDays / 30)) * bonusPerMo;
+    }
 
     match.status = 'redeemed';
     match.redeemedByEmail = u.email;
@@ -1122,6 +1195,55 @@ export const staticEngine = {
         durationDays: match.durationDays,
         expiresAt,
       },
+      bootstrap: buildPayload(state),
+    };
+  },
+
+  unlockWorkWithTicket: async (workId: string) => {
+    const state = loadState();
+    const u = state.currentUser;
+    if (!u) throw new Error('请先登录账号后再使用放映券解锁');
+    const work = state.bootstrap.works.find((w) => w.id === workId);
+    if (!work) throw new Error('未找到对应剧集或卷册');
+    const volumeId = work.volumeId || work.id;
+    const volumeLabel = work.volumeLabel || work.title;
+    if (!u.ownedVolumes) u.ownedVolumes = [];
+    if (u.ownedVolumes.some((v) => v.volumeId === volumeId)) {
+      return {
+        ok: true,
+        alreadyOwned: true,
+        remainingTickets: Number(u.tickets || 0),
+        volumeId,
+        volumeLabel,
+        bootstrap: buildPayload(state),
+      };
+    }
+    if (Number(u.tickets || 0) < 1) {
+      throw new Error('放映券余额不足（当前 0 张），请先核销「¥40 随心 4 次放映卡」');
+    }
+    u.tickets = Number(u.tickets || 0) - 1;
+    const now = new Date().toISOString();
+    u.ownedVolumes.unshift({
+      volumeId,
+      volumeLabel,
+      source: 'ticket',
+      unlockedAt: now,
+    });
+    u.history.unshift({
+      id: `USE-${Date.now().toString(36).toUpperCase()}`,
+      date: now.slice(0, 10),
+      provider: 'ticket-use',
+      paymentMethod: '消耗 1 张放映券',
+      label: `消耗 1 张放映券永久解锁 · ${volumeLabel}`,
+      amount: 0,
+      status: 'confirmed',
+    });
+    saveState(state);
+    return {
+      ok: true,
+      remainingTickets: u.tickets,
+      volumeId,
+      volumeLabel,
       bootstrap: buildPayload(state),
     };
   },
@@ -1250,10 +1372,11 @@ export const staticEngine = {
   },
 
   adminGenerateCodes: async (payload: {
-    grantType?: 'membership' | 'volume';
+    grantType?: 'membership' | 'volume' | 'tickets';
     tierId?: Exclude<TierId, 'free'>;
     volumeId?: string;
     volumeLabel?: string;
+    ticketCount?: number;
     durationDays?: number;
     count: number;
     note?: string;
@@ -1261,7 +1384,28 @@ export const staticEngine = {
     const state = loadState();
     const now = new Date().toISOString();
     const created: AdminRedeemCode[] = [];
-    if (payload.grantType === 'volume') {
+    if (payload.grantType === 'tickets') {
+      const tc = Math.min(50, Math.max(1, Number(payload.ticketCount) || 4));
+      for (let i = 0; i < Math.min(50, Math.max(1, payload.count)); i++) {
+        const rand = Math.random().toString(36).slice(2, 7).toUpperCase();
+        const item: AdminRedeemCode = {
+          code: `TKT-${tc}-${rand}`,
+          grantType: 'tickets',
+          tierId: 'tickets',
+          volumeId: null,
+          volumeLabel: null,
+          ticketCount: tc,
+          durationDays: 0,
+          note: payload.note || `随心放映次卡 · ${tc} 张通用券`,
+          status: 'active',
+          createdAt: now,
+          redeemedByEmail: null,
+          redeemedAt: null,
+        };
+        state.codes.unshift(item);
+        created.push(item);
+      }
+    } else if (payload.grantType === 'volume') {
       const volId = (payload.volumeId || '2026-11').trim().toLowerCase();
       const volLabel = payload.volumeLabel || `${volId} 月度作品卷`;
       const tag = volId.replace(/^20/, '').replace(/-/g, '').toUpperCase().slice(0, 6) || 'VOL';
